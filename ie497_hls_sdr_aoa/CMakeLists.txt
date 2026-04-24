@@ -16,7 +16,7 @@ add_executable(aoa_demo
     src/golden.cpp
 )
 
-target_include_directories(aoa_demo PRIVATE src)
+target_include_directories(aoa_demo PRIVATE src hls)
 
 # HLS testbench
 add_executable(aoa_tb
