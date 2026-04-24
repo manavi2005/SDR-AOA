@@ -7,3 +7,8 @@ void aoa_top(
     int* k_peak_out,
     float* dphi_out,
     float* theta_out);
+
+// Added declarations for missing functions
+void fft_inplace(cfloat x[1024]);
+float wrap_to_pi(float x);
+float safe_asin(float x);
