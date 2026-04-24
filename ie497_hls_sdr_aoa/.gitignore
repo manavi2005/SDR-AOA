@@ -1,0 +1,22 @@
+# Build and output
+build/
+output/
+*.log
+*.o
+*.obj
+*.exe
+*.out
+*.vitis*
+*.jou
+*.wdb
+*.str
+*.ip_user_files/
+*.Xil/
+*.hw/
+*.sim/
+*.cache/
+*.vscode/
+CMakeFiles/
+CMakeCache.txt
+cmake_install.cmake
+Makefile
