@@ -8,6 +8,8 @@
 #pragma HLS INTERFACE s_axilite port=k_peak_out bundle=CTRL
 #pragma HLS INTERFACE s_axilite port=dphi_out bundle=CTRL
 #pragma HLS INTERFACE s_axilite port=theta_out bundle=CTRL
+#pragma HLS INTERFACE s_axilite port=f_carrier bundle=CTRL
+#pragma HLS INTERFACE s_axilite port=d bundle=CTRL
 
 // Added pipeline pragma for loop pipelining
 #pragma HLS PIPELINE
@@ -16,7 +18,9 @@ void aoa_top(
     const cfloat ch2_in[1024],
     int* k_peak_out,
     float* dphi_out,
-    float* theta_out)
+    float* theta_out,
+    float f_carrier,
+    float d)
 {
     cfloat X1[1024], X2[1024];
     for (int i = 0; i < 1024; ++i) {
@@ -38,10 +42,9 @@ void aoa_top(
     float phi1 = atan2f(X1[k_peak].im, X1[k_peak].re);
     float phi2 = atan2f(X2[k_peak].im, X2[k_peak].re);
     float dphi = wrap_to_pi(phi2 - phi1);
+
     // AoA
     const float c = 299792458.0f;
-    const float f_carrier = 1e8f;
-    const float d = 0.2f;
     float lambda = c / f_carrier;
     float arg = (dphi * lambda) / (2 * 3.14159265358979323846f * d);
     float theta = safe_asin(arg);

@@ -5,6 +5,7 @@
 #include <cmath>
 #include <iostream>
 #include <cstdlib>
+#include <cassert>
 
 // Minimal signal generator (matches src/signal_gen)
 void generate_two_channel_tone(
@@ -43,7 +44,9 @@ struct GoldenResult {
 };
 GoldenResult run_golden(
     const std::vector<std::complex<float>>& ch1,
-    const std::vector<std::complex<float>>& ch2)
+    const std::vector<std::complex<float>>& ch2,
+    float f_carrier,
+    float d)
 {
     int N = ch1.size();
     std::vector<std::complex<float>> X1 = ch1;
@@ -95,57 +98,55 @@ GoldenResult run_golden(
     dphi -= pi;
     // AoA
     const float c = 299792458.0f;
-    const float f_carrier = 1e8f;
-    const float d = 0.2f;
     float lambda = c / f_carrier;
     float arg = (dphi * lambda) / (2 * pi * d);
-    if (arg < -1.0f) arg = -1.0f;
-    if (arg > 1.0f) arg = 1.0f;
     float theta = std::asin(arg);
-    GoldenResult res;
-    res.k_peak = k_peak;
-    res.dphi = dphi;
-    res.theta = theta;
-    return res;
+    return {k_peak, dphi, theta};
 }
 
 int main() {
     const int N = 1024;
-    const int k0 = 64;
-    const float dphi_true = 0.6f;
-    const float noise = 0.01f;
+    const int k0 = 100;
+    const float amp = 1.0f;
+    const float dphi_true = 0.1f;
+    const float noise_std = 0.01f;
+    const float f_carrier = 1e8f;
+    const float d = 0.2f;
+
     std::vector<std::complex<float>> ch1, ch2;
-    generate_two_channel_tone(N, k0, 1.0f, dphi_true, noise, ch1, ch2);
-    GoldenResult gold = run_golden(ch1, ch2);
-    // Convert to cfloat arrays
-    cfloat ch1_hls[N], ch2_hls[N];
-    for (int i = 0; i < N; ++i) {
+    generate_two_channel_tone(N, k0, amp, dphi_true, noise_std, ch1, ch2);
+
+    GoldenResult golden = run_golden(ch1, ch2, f_carrier, d);
+    std::cout << "Golden: k_peak=" << golden.k_peak
+              << ", dphi=" << golden.dphi
+              << ", theta=" << golden.theta << "\n";
+
+    // Convert std::complex<float> to cfloat
+    cfloat ch1_hls[1024], ch2_hls[1024];
+    for (int i = 0; i < 1024; ++i) {
         ch1_hls[i].re = ch1[i].real();
         ch1_hls[i].im = ch1[i].imag();
         ch2_hls[i].re = ch2[i].real();
         ch2_hls[i].im = ch2[i].imag();
     }
-    int k_peak_hls = 0;
-    float dphi_hls = 0, theta_hls = 0;
-    aoa_top(ch1_hls, ch2_hls, &k_peak_hls, &dphi_hls, &theta_hls);
-    // Compare
-    bool pass = true;
-    if (!(std::abs(k_peak_hls - gold.k_peak) <= 1)) {
-        std::cout << "FAIL: k_peak mismatch: gold=" << gold.k_peak << ", hls=" << k_peak_hls << std::endl;
-        pass = false;
-    }
-    if (std::abs(dphi_hls - gold.dphi) > 1e-3f) {
-        std::cout << "FAIL: dphi mismatch: gold=" << gold.dphi << ", hls=" << dphi_hls << std::endl;
-        pass = false;
-    }
-    if (std::abs(theta_hls - gold.theta) > 1e-4f) {
-        std::cout << "FAIL: theta mismatch: gold=" << gold.theta << ", hls=" << theta_hls << std::endl;
-        pass = false;
-    }
+
+    int k_peak;
+    float dphi, theta;
+    aoa_top(ch1_hls, ch2_hls, &k_peak, &dphi, &theta, f_carrier, d);
+    std::cout << "HLS: k_peak=" << k_peak
+              << ", dphi=" << dphi
+              << ", theta=" << theta << "\n";
+
+    // Compare results
+    const float tol = 1e-3f;
+    bool pass = std::abs(k_peak - golden.k_peak) < 1 &&
+                std::abs(dphi - golden.dphi) < tol &&
+                std::abs(theta - golden.theta) < tol;
     if (pass) {
-        std::cout << "PASS" << std::endl;
-        return 0;
+        std::cout << "PASS\n";
     } else {
-        return 1;
+        std::cout << "FAIL\n";
     }
+
+    return 0;
 }

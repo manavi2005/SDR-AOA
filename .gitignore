@@ -1,1 +1,2 @@
-.DS_Store
+# Ignore data files
+/ie497_hls_sdr_aoa/data/capture02.sink

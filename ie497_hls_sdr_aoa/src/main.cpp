@@ -6,17 +6,20 @@
 #include <cmath>
 #include "signal_gen.h"
 #include "golden.h"
+#include "frequency_sweep.h"
 
 void print_help() {
     std::cout << "Usage: ./aoa_demo [options]\n"
-              << "  --N <int>         FFT length (default 1024)\n"
-              << "  --k0 <int>        Tone bin (default 64)\n"
+              << "  --N <int>            FFT length (default 1024)\n"
+              << "  --k0 <int>           Tone bin (default 64)\n"
               << "  --theta_deg <float>  True AoA in degrees (default 30)\n"
-              << "  --dphi <float>    True phase offset (rad, overrides --theta_deg if provided)\n"
-              << "  --noise <float>   Noise stddev (default 0.01)\n"
-              << "  --fcarrier <Hz>   Carrier freq (default 1e8)\n"
-              << "  --d <m>           Antenna spacing (default 0.2)\n"
-              << "  --help            Show this help\n";
+              << "  --dphi <float>       True phase offset (rad, overrides --theta_deg)\n"
+              << "  --noise <float>      Noise stddev (default 0.01)\n"
+              << "  --fcarrier <Hz>      Carrier freq for single run (default 1e8)\n"
+              << "  --d <m>              Antenna spacing (default 0.15)\n"
+              << "  --sweep              Run frequency sweep (300/600/900 MHz)\n"
+              << "  --csv <file>         Save sweep results to CSV file\n"
+              << "  --help               Show this help\n";
 }
 
 int main(int argc, char** argv) {
@@ -26,8 +29,11 @@ int main(int argc, char** argv) {
     float dphi_true = NAN;
     float noise = 0.01f;
     float fcarrier = 1e8f;
-    float d = 0.2f;
+    float d = 0.15f;
     bool dphi_override = false;
+    bool do_sweep = false;
+    std::string csv_file = "";
+
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--N") && i+1 < argc) N = atoi(argv[++i]);
         else if (!strcmp(argv[i], "--k0") && i+1 < argc) k0 = atoi(argv[++i]);
@@ -36,8 +42,22 @@ int main(int argc, char** argv) {
         else if (!strcmp(argv[i], "--noise") && i+1 < argc) noise = atof(argv[++i]);
         else if (!strcmp(argv[i], "--fcarrier") && i+1 < argc) fcarrier = atof(argv[++i]);
         else if (!strcmp(argv[i], "--d") && i+1 < argc) d = atof(argv[++i]);
+        else if (!strcmp(argv[i], "--sweep")) do_sweep = true;
+        else if (!strcmp(argv[i], "--csv") && i+1 < argc) csv_file = argv[++i];
         else if (!strcmp(argv[i], "--help")) { print_help(); return 0; }
         else { std::cerr << "Unknown arg: " << argv[i] << "\n"; print_help(); return 1; }
+    }
+
+    // --- Frequency Sweep Mode ---
+    if (do_sweep) {
+        // Test across 300 MHz, 600 MHz, 900 MHz (typical SDR bands)
+        std::vector<float> freqs = {300e6f, 600e6f, 900e6f};
+        auto sweep_results = run_frequency_sweep(freqs, theta_true_deg, N, k0, noise, d);
+        print_sweep_table(sweep_results);
+        if (!csv_file.empty()) {
+            save_sweep_csv(sweep_results, csv_file);
+        }
+        return 0;
     }
     const float pi = 3.14159265358979323846f;
     const float c = 299792458.0f;
