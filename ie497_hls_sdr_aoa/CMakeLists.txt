@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.10)
 project(ie497_hls_sdr_aoa CXX)
 
-set(CMAKE_CXX_STANDARD 14)
+# Ensure C++17 standard is used for compatibility with std::filesystem
+set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Output dir
@@ -67,3 +68,10 @@ set_target_properties(analyze_gr_sink_fft PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${
 add_executable(analyze_gr_sink_phase src/analyze_gr_sink_phase.cpp src/gr_complex_sink_reader.cpp src/fft.cpp)
 target_include_directories(analyze_gr_sink_phase PRIVATE src hls)
 set_target_properties(analyze_gr_sink_phase PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/../output)
+
+# Add target for analyze_multistation_aoa
+add_executable(analyze_multistation_aoa src/analyze_multistation_aoa.cpp src/fft.cpp)
+target_include_directories(analyze_multistation_aoa PRIVATE src hls)
+
+# Include directory for HLS headers
+include_directories(hls)

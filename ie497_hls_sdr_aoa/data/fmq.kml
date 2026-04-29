@@ -1,0 +1,457 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/css" href="" ?>
+<kml xmlns="http://www.opengis.net/kml/2.2">
+<Document>
+
+<name>  Channel 201 to 300 FM Service Contours for IL</name> <!-- This defines our vantage point, looking down at the contour.  -->
+ <LookAt>
+    <longitude>-89.002200</longitude>
+    <latitude>40.336300</latitude>
+    <altitude></altitude>
+    <tilt>0</tilt>
+    <range>1000000</range> <!-- meters -->
+  </LookAt>
+
+  <NetworkLink id="WCRX, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000216774%26lmsid=25076f91884ab6730188720714b8086f%26call=WCRX%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000216774%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WZRD, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=198502215%26lmsid=128a6c0de79c4a4e91e7c1b6063ebeb7%26call=WZRD%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-19850221KP%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WXAV, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000115850%26lmsid=25076f91727048710172858431b2080c%26call=WXAV%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000115850%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WHPK, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201602196%26lmsid=24dbfde9eccf4945bfc7c1b6063ebeb7%26call=WHPK%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-20160219ABT%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLUW, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000251407%26lmsid=25076f919b26d9d4019b2e71a337068a%26call=WLUW%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000251407%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLUW, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=198409044%26lmsid=dabd600df32744d0a81bc1b6063ebeb7%26call=WLUW%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-19840904CR%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WIIT, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201810318%26lmsid=22cffdedf1cc4dce8179c1b6063ebeb7%26call=WIIT%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-20181031AAN%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WKKC, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200709257%26lmsid=756f37850be7452e9592c1b6063ebeb7%26call=WKKC%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-20070925AHP%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WMBI-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000290526%26lmsid=25076f919cae4329019cbf44698006bc%26call=WMBI-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000290526%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WMBI-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=199706137%26lmsid=e9a097c3808c4ab18ffbc1b6063ebeb7%26call=WMBI-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-19970613KA%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WRTE, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201402064%26lmsid=5860bdc77d1e497690a4c1b6063ebeb7%26call=WRTE%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLED-20140206ADD%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W216CL, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201605041%26lmsid=dbc7c1f31d554f338fb6c1b6063ebeb7%26call=W216CL%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=BMLFT-20160504ABE%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WBEZ, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000197920%26lmsid=25076f917effd0c7017f0628e5bf031d%26call=WBEZ%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000197920%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WXRT, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=198109300%26lmsid=63497f0b4d3140c88826c1b6063ebeb7%26call=WXRT%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-19810930AF%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLIT-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201409084%26lmsid=c3485d9934094eec9dcdc1b6063ebeb7%26call=WLIT-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BMLH-20140908AEF%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WAWE-FM3, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000150644%26lmsid=25076f9179edc138017a3161afd114ef%26call=WAWE-FM3%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000150644%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WAWE-FM2, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000150642%26lmsid=25076f9179edc138017a312a5b89148d%26call=WAWE-FM2%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000150642%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLS-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000140705%26lmsid=25076f91784d7cde017859fb6b460094%26call=WLS-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000140705%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLS-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000276221%26lmsid=25076ff398581a40019876370dcb078d%26call=WLS-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=0000276221%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W236CF, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201705027%26lmsid=2ce2ee740ef44d678d48c1b6063ebeb7%26call=W236CF%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=BLFT-20170502AAM%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W236CF, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000233345%26lmsid=25076ff38c46c86a018c7e04581759e0%26call=W236CF%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=0000233345%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WCHI-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201506220%26lmsid=246166de6b6943e0b3a1c1b6063ebeb7%26call=WCHI-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20150622AFL%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WBBM-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201005170%26lmsid=1fbef34a1c50409d92cac1b6063ebeb7%26call=WBBM-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20100517AFR%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WDRV, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200909210%26lmsid=3cf95b1a5fd14c2a81bbc1b6063ebeb7%26call=WDRV%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20090921ABG%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W248BB, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201712087%26lmsid=52f35def5fc24c7fb594c1b6063ebeb7%26call=W248BB%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=BLFT-20171208ACD%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WCKL, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201803141%26lmsid=db82464581ca433496ccc1b6063ebeb7%26call=WCKL%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BMLED-20180314AAK%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WQEG-LP, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201801160%26lmsid=163d4ae1755848b6ac10c1b6063ebeb7%26call=WQEG-LP%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLL-20180116AAJ%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W252AW, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201812058%26lmsid=a2c54f9b9e924bdfae2ec1b6063ebeb7%26call=W252AW%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=BLFT-20181205ABC%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W252AW, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000219190%26lmsid=25076f918974ea290189c0d9bc2e272c%26call=W252AW%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=0000219190%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WFMT, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200904159%26lmsid=07a4176f5c144230bb4fc1b6063ebeb7%26call=WFMT%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BMLH-20090415AAX%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WUSN, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200306110%26lmsid=b8bfd54d20be4f11b210c1b6063ebeb7%26call=WUSN%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20030611AAT%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WSHE-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200307020%26lmsid=2b7c148090e2465d9fbdc1b6063ebeb7%26call=WSHE-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20030702AAW%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WKQX, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201106291%26lmsid=1a844aecf9ac45d891e4c1b6063ebeb7%26call=WKQX%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BMLH-20110629BQS%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W272DQ, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000220254%26lmsid=25076ff38a436aa0018a4cb468b416c5%26call=W272DQ%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=0000220254%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WKSC-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200104130%26lmsid=190a3dc6237143fe9a03c1b6063ebeb7%26call=WKSC-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20010413AAM%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W280EM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000277345%26lmsid=25076ff398e286180198f72660420a58%26call=W280EM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=0000277345%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WBMX, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200110311%26lmsid=638af227b27e4e05843ac1b6063ebeb7%26call=WBMX%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BMLH-20011031AAC%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W284DA, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000093669%26lmsid=25076f916f19012d016f19507d490003%26call=W284DA%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=0000093669%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLPN-LP, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201612161%26lmsid=8d4ebdc3fe4843bda29dc1b6063ebeb7%26call=WLPN-LP%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLL-20161216ABC%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WCXP-LP, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201709130%26lmsid=892074294874443ea6b0c1b6063ebeb7%26call=WCXP-LP%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLL-20170913AAM%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="W296EP, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=0000266955%26lmsid=25076ff394e07de40195256f03613587%26call=W296EP%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26altcolor=F9c8F0%26fileno=0000266955%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WGCI-FM, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=200104130%26lmsid=7ed6085c53c942ceb3d2c1b6063ebeb7%26call=WGCI-FM%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLH-20010413AAL%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLEY-FM3, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201804261%26lmsid=75d0b90ae11b4ffca561c1b6063ebeb7%26call=WLEY-FM3%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLFTB-20180426AAF%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+  <NetworkLink id="WLEY-FM4, CHICAGO, IL (0)">
+    <open>1</open>
+    <visibility>1</visibility>
+    <description></description>
+    <Url>
+    <href>https://transition.fcc.gov/fcc-bin/contourplot.kml?appid=201804261%26lmsid=f567ed3c6dc3466da9e8c1b6063ebeb7%26call=WLEY-FM4%26freq=%26servicecontour=60%26city=CHICAGO%26state=IL%26fileno=BLFTB-20180426AAG%26.kml</href>
+    </Url>
+  </NetworkLink>
+
+
+<!--Close document-->
+</Document>
+</kml>
