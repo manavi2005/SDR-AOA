@@ -1,65 +1,161 @@
 import os
 import pandas as pd
+from pathlib import Path
+import sys
 import matplotlib.pyplot as plt
 
-# Input and output paths
-input_csv = "../output/multistation_aoa_calibrated.csv"
-output_dir = "../output/plots/"
+def main():
+    # Define paths
+    repo_root = Path(__file__).resolve().parents[1]
+    input_csv = repo_root / 'output/multistation_aoa_calibrated.csv'
+    output_dir = repo_root / 'output/plots'
 
-# Ensure the output directory exists
-os.makedirs(output_dir, exist_ok=True)
+    # Ensure output directory exists
+    output_dir.mkdir(parents=True, exist_ok=True)
 
-# Load the CSV file
-data = pd.read_csv(input_csv)
-print(f"Loaded {len(data)} rows from {input_csv}")
+    # Check if input CSV exists
+    if not input_csv.exists():
+        print(f"Error: Input CSV file not found at {input_csv}")
+        sys.exit(1)
 
-# Plot 1: dphi_calibrated_deg vs time_sec for each station_rank
-plt.figure()
-for rank, group in data.groupby("station_rank"):
-    plt.plot(group["time_sec"], group["dphi_calibrated_deg"], label=f"Rank {rank}")
-plt.xlabel("Time (s)")
-plt.ylabel("Calibrated Phase Difference (deg)")
-plt.title("Calibrated Phase Difference vs Time")
-plt.legend()
-plt.grid()
-plt.savefig(os.path.join(output_dir, "dphi_calibrated_over_time.png"))
-plt.close()
+    # Read CSV
+    df = pd.read_csv(input_csv)
 
-# Plot 2: theta_calibrated_deg vs time_sec for each station_rank
-plt.figure()
-for rank, group in data.groupby("station_rank"):
-    group = group.dropna(subset=["theta_calibrated_deg"])
-    plt.plot(group["time_sec"], group["theta_calibrated_deg"], label=f"Rank {rank}")
-plt.xlabel("Time (s)")
-plt.ylabel("Calibrated AoA (deg)")
-plt.title("Calibrated Angle of Arrival vs Time")
-plt.legend()
-plt.grid()
-plt.savefig(os.path.join(output_dir, "theta_calibrated_over_time.png"))
-plt.close()
+    # Convert numeric columns safely
+    numeric_columns = [
+        'time_sec', 'theta_calibrated_deg', 'score', 'mag_rx0', 'mag_rx1',
+        'snapped_freq_mhz', 'dphi_calibrated_deg'
+    ]
+    for col in numeric_columns:
+        df[col] = pd.to_numeric(df[col], errors='coerce')
 
-# Plot 3: station_freq_mhz vs time_sec for each station_rank
-plt.figure()
-for rank, group in data.groupby("station_rank"):
-    avg_freq = group["station_freq_mhz"].mean()
-    plt.plot(group["time_sec"], group["station_freq_mhz"], label=f"Rank {rank} ({avg_freq:.2f} MHz)")
-plt.xlabel("Time (s)")
-plt.ylabel("Station Frequency (MHz)")
-plt.title("Station Frequency vs Time")
-plt.legend()
-plt.grid()
-plt.savefig(os.path.join(output_dir, "station_frequency_over_time.png"))
-plt.close()
+    # Drop rows with NaN theta_calibrated_deg for AoA plots
+    aoa_df = df.dropna(subset=['theta_calibrated_deg'])
 
-# Plot 4: mag_rx0 and mag_rx1 vs time_sec for station_rank 1
-plt.figure()
-rank1_data = data[data["station_rank"] == 1]
-plt.plot(rank1_data["time_sec"], rank1_data["mag_rx0"], label="RX0 Magnitude")
-plt.plot(rank1_data["time_sec"], rank1_data["mag_rx1"], label="RX1 Magnitude")
-plt.xlabel("Time (s)")
-plt.ylabel("Magnitude")
-plt.title("Rank 1 Magnitudes vs Time")
-plt.legend()
-plt.grid()
-plt.savefig(os.path.join(output_dir, "rank1_magnitude_over_time.png"))
-plt.close()
+    # Clean up old plot files
+    old_plots = [
+        'station_detection_counts.png',
+        'average_aoa_by_station.png',
+        'signal_score_by_station.png',
+        'metadata_status_counts.png',
+        'high_confidence_mean_aoa_by_station.png'
+    ]
+    for plot in old_plots:
+        plot_path = output_dir / plot
+        if plot_path.exists():
+            os.remove(plot_path)
+
+    # Create trusted_df
+    trusted_df = df[(df['metadata_found'] == 'YES') & (df['trusted_for_aoa'] == 'YES')]
+    trusted_df = trusted_df[~trusted_df['station_id'].str.endswith('MHz')]
+
+    # Create high_conf_df
+    counts = trusted_df['station_id'].value_counts()
+    valid_stations = counts[counts >= 20].index
+
+    station_means = trusted_df.groupby('station_id')['score'].mean()
+    high_score_stations = station_means[station_means >= 5].index
+
+    station_stds = trusted_df.groupby('station_id')['theta_calibrated_deg'].std()
+    stable_stations = station_stds[station_stds <= 10].index
+
+    high_conf_stations = valid_stations.intersection(high_score_stations).intersection(stable_stations)
+
+    high_conf_df = trusted_df[trusted_df['station_id'].isin(high_conf_stations)]
+    high_conf_df = high_conf_df[high_conf_df['theta_calibrated_deg'].notna()]
+    high_conf_df = high_conf_df[high_conf_df['theta_calibrated_deg'].abs() <= 90]
+
+    # Generate plots
+    plot_theta_calibrated_over_time(trusted_df, output_dir)
+    plot_dphi_calibrated_over_time(trusted_df, output_dir)
+    plot_station_magnitude_over_time(trusted_df, output_dir)
+    plot_station_frequency_over_time(trusted_df, output_dir)
+    plot_high_confidence_aoa_by_station(high_conf_df, output_dir)
+
+    # Generate concise summary
+    generate_summary(df, trusted_df, high_conf_df, output_dir)
+
+def plot_theta_calibrated_over_time(df, output_dir):
+    plt.figure(figsize=(10, 6))
+    for station_id, group in df.groupby('station_id'):
+        plt.plot(group['time_sec'], group['theta_calibrated_deg'], label=station_id)
+
+    plt.title('Calibrated AoA vs Time by Trusted Stations')
+    plt.xlabel('Time (s)')
+    plt.ylabel('Calibrated AoA (degrees)')
+    plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    plt.tight_layout()
+    plt.savefig(output_dir / 'theta_calibrated_over_time.png')
+    plt.close()
+
+def plot_dphi_calibrated_over_time(df, output_dir):
+    plt.figure(figsize=(10, 6))
+    for station_id, group in df.groupby('station_id'):
+        plt.plot(group['time_sec'], group['dphi_calibrated_deg'], label=station_id)
+
+    plt.title('Calibrated Phase Difference vs Time by Trusted Stations')
+    plt.xlabel('Time (s)')
+    plt.ylabel('Calibrated Phase Difference (deg)')
+    plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    plt.tight_layout()
+    plt.savefig(output_dir / 'dphi_calibrated_over_time.png')
+    plt.close()
+
+def plot_station_magnitude_over_time(df, output_dir):
+    plt.figure(figsize=(10, 6))
+    for station_id, group in df.groupby('station_id'):
+        mean_magnitude = (group['mag_rx0'] + group['mag_rx1']) / 2
+        plt.plot(group['time_sec'], mean_magnitude, label=station_id)
+
+    plt.title('Signal Magnitude vs Time by Trusted Stations')
+    plt.xlabel('Time (s)')
+    plt.ylabel('Signal Magnitude')
+    plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    plt.tight_layout()
+    plt.savefig(output_dir / 'rank1_magnitude_over_time.png')
+    plt.close()
+
+def plot_station_frequency_over_time(df, output_dir):
+    plt.figure(figsize=(10, 6))
+    for station_id, group in df.groupby('station_id'):
+        plt.plot(group['time_sec'], group['snapped_freq_mhz'], label=station_id)
+
+    plt.title('Snapped Station Frequency vs Time by Trusted Stations')
+    plt.xlabel('Time (s)')
+    plt.ylabel('Snapped Frequency (MHz)')
+    plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    plt.tight_layout()
+    plt.savefig(output_dir / 'station_frequency_over_time.png')
+    plt.close()
+
+def plot_high_confidence_aoa_by_station(df, output_dir):
+    plt.figure(figsize=(10, 6))
+    for station_id, group in df.groupby('station_id'):
+        plt.plot(group['time_sec'], group['theta_calibrated_deg'], label=station_id)
+
+    plt.title('High-Confidence Calibrated AoA vs Time by Station')
+    plt.xlabel('Time (s)')
+    plt.ylabel('Calibrated AoA (degrees)')
+    plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    plt.tight_layout()
+    plt.savefig(output_dir / 'high_confidence_aoa_by_station.png')
+    plt.close()
+
+def generate_summary(df, trusted_df, high_conf_df, output_dir):
+    summary = []
+    summary.append(f"Total rows: {len(df)}")
+    summary.append(f"Trusted station count: {trusted_df['station_id'].nunique()}")
+    summary.append(f"Trusted station list: {', '.join(trusted_df['station_id'].unique())}")
+    summary.append(f"High-confidence station count: {high_conf_df['station_id'].nunique()}")
+    summary.append(f"High-confidence station list: {', '.join(high_conf_df['station_id'].unique())}")
+    summary.append(f"Rows needing calibration: {(df['needs_calibration'].astype(str).str.upper() == 'YES').sum()}")
+    summary.append("Trusted plots show all matched stations. High-confidence plot shows only stations passing stricter reliability filters.")
+
+    summary_text = '\n'.join(summary)
+    print(summary_text)
+
+    with open(output_dir / 'aoa_summary.txt', 'w') as f:
+        f.write(summary_text)
+
+if __name__ == '__main__':
+    main()

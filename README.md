@@ -1,26 +1,27 @@
 # SDR + AoA Project
 
 ## Project Overview
-This project implements a two-channel FFT-based Angle of Arrival (AoA) estimator using C++ and HLS (High-Level Synthesis). It supports both CPU and FPGA flows, frequency sweep testing, and CSV output for MATLAB visualization. The project also integrates with RTL-SDR for real-time IQ data capture and processing.
 
-## Folder Structure
+This project implements a two-channel FFT-based Angle of Arrival (AoA) estimator using C++ and HLS. It is designed for both CPU-based validation and FPGA acceleration via HLS. The system demonstrates real-world RF signal processing by combining SDR data, DSP techniques, calibration, and metadata integration to perform reliable multi-source direction estimation.
+
+## Updated Folder Structure
 ```
 ie497_hls_sdr_aoa/
 ├── build/               # Build directory for compiled binaries
-├── data/                # Directory for input/output data files (e.g., IQ files)
-│   └── shortcapture_100mHz.iq
-├── hls/                 # HLS kernel and testbench files
-├── output/              # Directory for generated executables
-├── scripts/             # Scripts for visualization or automation
+├── data/                # Directory for input/output data files
+│   ├── chicago_fm_station_metadata.csv  # Metadata for FM stations
+│   └── capture02.sink                   # Example SDR IQ data file
+├── output/              # Directory for generated outputs
+│   ├── multistation_aoa_calibrated.csv  # AoA results with metadata
+│   └── plots/                           # Generated plots
+├── scripts/             # Scripts for data processing and visualization
+│   ├── build_chicago_stations.py        # Metadata scraping and merging
+│   └── plot_multistation_aoa.py         # AoA plotting script
 ├── src/                 # Source code for the project
-│   ├── fft.cpp/.h       # FFT implementation
-│   ├── golden.cpp/.h    # Golden reference implementation
-│   ├── signal_gen.cpp/.h # Signal generation utilities
-│   ├── frequency_sweep.cpp/.h # Frequency sweep utilities
-│   ├── iq_file_reader.cpp/.h  # IQ file reader
-│   ├── live_fft_demo.cpp      # Demo for processing IQ files
-│   ├── iq_fft_demo.cpp        # New demo for reading IQ files and detecting frequency
-│   └── math_utils.cpp/.h      # Math utilities
+│   ├── analyze_multistation_aoa.cpp    # Multi-station AoA analysis
+│   ├── fft.cpp/.h                      # FFT implementation
+│   ├── iq_file_reader.cpp/.h           # IQ file reader
+│   └── math_utils.cpp/.h               # Math utilities
 ├── CMakeLists.txt       # Build configuration
 └── README.md            # Project documentation
 ```
@@ -168,6 +169,38 @@ This will analyze the file `data/capture02.sink` with a sample rate of 1 MHz and
 ```
 This will additionally estimate the AoA using an RF carrier frequency of 2.4 GHz and an antenna spacing of 0.1 meters.
 
+## AoA Estimation Formula
+
+Angle of Arrival is computed using the phase difference between two spatially separated receivers:
+
+θ = asin((Δφ · λ) / (2πd))
+
+Where:
+- Δφ = phase difference between RX0 and RX1
+- λ = wavelength (c / frequency)
+- d = antenna spacing
+
+This relationship enables conversion from phase delay to physical direction.
+
+## Metadata Sources
+
+The project integrates real-world FM station metadata to enhance AoA analysis. Metadata is scraped and merged from the following sources:
+- **RadioLineup**: Primary source for station frequencies and callsigns.
+- **WorldRadioMap**: Provides additional station details.
+
+### Metadata Processing
+- **Script**: `build_chicago_stations.py`
+- **Functionality**:
+  - Scrapes station data from RadioLineup and WorldRadioMap.
+  - Deduplicates and merges rows by FM frequency, preferring RadioLineup when available.
+  - Cleans and validates callsigns, rejecting translators and fake rows.
+  - Outputs a robust metadata CSV: `data/chicago_fm_station_metadata.csv`.
+
+### Why Metadata Matters
+- **Station Identification**: Matches detected frequencies to real stations.
+- **Filtering**: Ensures only valid stations are used for AoA.
+- **Visualization**: Enables station-aware plots with meaningful labels.
+
 ## Commands Used
 1. **Capture IQ Data**:
    ```bash
@@ -207,136 +240,131 @@ This will additionally estimate the AoA using an RF carrier frequency of 2.4 GHz
      ./output/analyze_gr_sink_phase data/capture02.sink 1000000 2.4e9 0.1
      ```
 
-## Why This Structure?
-- **`data/`**: Centralized location for input/output files, making it easier to manage and share test data.
-- **`src/`**: Contains all source code, keeping the project modular and organized.
-- **`hls/`**: Dedicated folder for HLS kernel and testbench files, separating FPGA-specific code from CPU code.
-- **`output/`**: Stores compiled executables, keeping the project root clean.
-- **`scripts/`**: For any additional scripts, such as MATLAB visualization or automation tools.
+## Quick Start
 
-This structure ensures clarity, maintainability, and scalability for future development.
+```bash
+mkdir -p build && cd build
+cmake ..
+cmake --build .
 
-# GNU Radio Replay Flowgraph for FM Audio Decode
+../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.5 100 10
 
-### Overview
-This project involves creating a GNU Radio Companion (GRC) flowgraph to decode FM audio from a dual-channel, interleaved complex64 file (`data/capture02.sink`). The goal was to replace the live SDR source with file playback, ensure only the RX0 path is enabled and functional, and guarantee compatibility with GNU Radio 3.10 on macOS.
+cd ../scripts
+python plot_multistation_aoa.py
+```
 
-### Final Working Configuration
-The following configuration was successfully implemented:
+## End-to-End Pipeline
 
-1. **Input File**: `data/capture02.sink`
-   - Sample rate: `15e6`
-   - Data type: `complex64`
-   - Repeat: `False`
+The multi-station AoA estimation pipeline processes SDR IQ data through the following steps:
 
-2. **Throttle**:
-   - Sample rate: `15e6`
+1. **.sink IQ Input**: Raw IQ data captured from SDR hardware.
+2. **FFT**: Converts time-domain signals to the frequency domain to separate stations.
+3. **Peak Detection**: Identifies candidate FM stations based on spectral peaks.
+4. **Frequency Snapping**: Matches detected peaks to known FM frequencies.
+5. **Metadata Matching**: Associates stations with real-world metadata (callsigns, frequencies, etc.).
+6. **Phase Difference Calculation**: Computes Δφ between two receivers to estimate direction.
+7. **Calibration**: Applies bias correction to account for hardware offsets.
+8. **AoA Estimation**: Converts phase differences to angles of arrival.
+9. **Filtering**: Removes noisy or unreliable stations to ensure stable results.
 
-3. **Stream Demux**:
-   - Lengths: `(1, 1)`
-   - Output 0: Connected to the decode path.
-   - Output 1: Connected to a Null Sink.
+### Why Each Step Matters
+- **FFT**: Separates stations in the frequency domain.
+- **Metadata Matching**: Ensures detected stations are real and trustworthy.
+- **Phase Difference**: Extracts directional information from signal delays.
+- **Calibration**: Corrects hardware-induced phase offsets.
+- **Filtering**: Removes weak/noisy signals for reliable AoA estimates.
 
-4. **First Rational Resampler**:
-   - Interpolation: `1`
-   - Decimation: `25`
+## Run Multi-Station AoA (Main Pipeline)
 
-5. **WBFM Receive**:
-   - Quadrature rate: `300k`
-   - Audio decimation: `1`
+```bash
+cd build
+../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.5 100 10
+```
 
-6. **Second Rational Resampler**:
-   - Interpolation: `48`
-   - Decimation: `300`
+### Parameters
+- **Sample Rate**: `15000000` (15 MSPS)
+- **Center Frequency**: `95500000` (95.5 MHz)
+- **Detection Threshold**: `0.5` (minimum peak magnitude)
+- **Window Limit**: `100` (windows processed from the capture)
+- **Number of Stations Tracked**: `10`
 
-7. **Audio Sink**:
-   - Sample rate: `48 kHz`
+Note: The value `100` is a tuning parameter used for detection/windowing behavior and does not directly represent the FFT length (which is larger internally).
 
-### Challenges and Resolutions
+## System Limitations
 
-#### Challenges Faced
-1. **Missing Blocks in GRC**:
-   - The initial flowgraph used outdated block IDs (`file_source`, `throttle`, `deinterleave`, `wbfm_receive`) that were not recognized by GNU Radio 3.10.
-   - **Resolution**: Updated block IDs to modern equivalents:
-     - `blocks_file_source` for File Source.
-     - `blocks_throttle` for Throttle.
-     - `blocks_stream_demux` for Stream Demux (replacing Deinterleave).
-     - `analog_wfm_rcv` for WBFM Receive.
+- AoA accuracy depends heavily on signal strength and SNR
+- Multipath reflections can distort phase measurements
+- Weak stations may appear in detection but fail filtering
+- Metadata gaps (missing stations) can lead to unmatched frequencies
 
-2. **Python Environment Issues**:
-   - The virtual environment was using Python 3.13.7, which is incompatible with GNU Radio.
-   - **Resolution**: Installed Python 3.10.12 using `pyenv` and created a new virtual environment (`gnuradio_env`). Installed required dependencies (`gnuradio`, `PyQt5`) in the new environment.
+These limitations reflect real-world RF environments and motivate filtering and calibration steps.
 
-3. **ModuleNotFoundError for `gnuradio` and `qtgui`**:
-   - The `gnuradio` module was not recognized, and the `qtgui` module was missing components.
-   - **Resolution**: Reinstalled GNU Radio using Homebrew and ensured the `PYTHONPATH` was set to include the Homebrew Python path.
+## Future Improvements
 
-4. **Incomplete GNU Radio Installation**:
-   - Rebuilding GNU Radio from source did not resolve the `qtgui` issue.
-   - **Resolution**: Adjusted the flowgraph to avoid using `qtgui` and focused on audio playback.
+- Integrate FCC or official datasets for more complete station metadata
+- Improve multi-station tracking stability across time windows
+- Add spatial visualization (map-based AoA plotting)
+- Extend to real-time streaming AoA (instead of offline `.sink` files)
+- Deploy HLS kernel on FPGA for real-time acceleration
 
-### Lessons Learned
-- Ensure compatibility between Python versions and GNU Radio.
-- Use the correct block IDs for the GNU Radio version.
-- Homebrew installations may not always include all components; consider alternative installation methods if issues persist.
+## Technical Highlights
 
-### Installation Instructions
+- Multi-source metadata fusion (RadioLineup + WorldRadioMap)
+- Frequency-domain station separation using FFT
+- Phase-based direction estimation using dual-channel SDR
+- Calibration-aware AoA correction
+- Signal-quality-based filtering pipeline
+- Modular C++ design compatible with HLS (FPGA acceleration)
 
-1. **Install Required Tools**:
-   - Install Homebrew:
-     ```bash
-     /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-     ```
-   - Install `pyenv` and `pyenv-virtualenv`:
-     ```bash
-     brew install pyenv pyenv-virtualenv
-     ```
-   - Install `ncurses`:
-     ```bash
-     brew install ncurses
-     ```
+## Example Output
 
-2. **Set Up Python Environment**:
-   - Install Python 3.10.12 using `pyenv`:
-     ```bash
-     pyenv install 3.10.12
-     pyenv virtualenv 3.10.12 gnuradio_env
-     pyenv activate gnuradio_env
-     ```
-   - Install required Python packages:
-     ```bash
-     pip install gnuradio PyQt5
-     ```
+The pipeline produces:
+- Per-station AoA estimates over time
+- Calibrated phase differences
+- Signal strength metrics
+- Metadata-enriched station identification
 
-3. **Install GNU Radio**:
-   - Install GNU Radio using Homebrew:
-     ```bash
-     brew install gnuradio
-     ```
-   - If issues persist, rebuild GNU Radio from source:
-     ```bash
-     brew reinstall gnuradio --build-from-source
-     ```
+Outputs are saved in:
+output/multistation_aoa_calibrated.csv
 
-4. **Set Environment Variables**:
-   - Add the following to your `~/.zshrc` file:
-     ```bash
-     export PYTHONPATH="/opt/homebrew/lib/python3.14/site-packages:$PYTHONPATH"
-     ```
-   - Reload the shell configuration:
-     ```bash
-     source ~/.zshrc
-     ```
+## Key Observations
 
-### How to Run
-1. Activate the virtual environment:
-   ```bash
-   pyenv activate gnuradio_env
-   ```
+### Results
+- Multiple stations are detected, but only a subset produce stable AoA.
+- Strong signals result in stable angles, while weak signals are discarded.
 
-2. Run the Python script:
-   ```bash
-   python gnuradiofmtest01.py
-   ```
+### Example Insight
+- **WCKL**: Consistently produces stable AoA (~55–62°) due to strong magnitude and low variance.
 
-3. Verify audio playback from the RX0 path.
+## Cleaned Plot Descriptions
+
+### Time-Series Plots
+- **AoA vs Time**: `theta_calibrated_over_time.png`
+- **Phase Difference vs Time**: `dphi_calibrated_over_time.png`
+- **Signal Magnitude vs Time**: `rank1_magnitude_over_time.png`
+- **Frequency vs Time**: `station_frequency_over_time.png`
+- **High-Confidence AoA vs Time**: `high_confidence_aoa_by_station.png`
+
+## Legacy / Debug Utilities (Optional)
+
+### Frequency Sweep Demo
+```bash
+./output/aoa_demo --sweep --csv data/sweep_results.csv
+```
+- Runs a frequency sweep and outputs results to a CSV file for MATLAB visualization.
+
+### Live FFT Demo
+```bash
+./output/live_fft_demo data/shortcapture_100mHz.iq 100000000 2048000
+```
+- Processes the IQ file, runs FFT, detects the strongest peak, and prints the estimated frequency.
+
+### IQ FFT Demo
+```bash
+./output/iq_fft_demo data/shortcapture_100mHz.iq 100000000 2048000
+```
+- Reads the IQ file, converts unsigned 8-bit interleaved IQ data into `std::complex<float>`, runs FFT, detects the strongest peak, and prints the estimated frequency.
+
+## Appendix: GNU Radio Setup
+
+This utility analyzes a GNU Radio `.sink` file and performs FFT analysis on the RX0 and RX1 channels.

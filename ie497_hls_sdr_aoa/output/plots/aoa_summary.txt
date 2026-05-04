@@ -1,0 +1,7 @@
+Total rows: 1000
+Trusted station count: 11
+Trusted station list: WBMX, WGCI, WOJO, WTMX, WCFL, WKQX, WHRU, WRXQ, WCFS, WKSC, WXRD
+High-confidence station count: 0
+High-confidence station list: 
+Rows needing calibration: 772
+Trusted plots show all matched stations. High-confidence plot shows only stations passing stricter reliability filters.

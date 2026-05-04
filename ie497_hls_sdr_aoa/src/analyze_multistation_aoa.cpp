@@ -23,6 +23,12 @@ const double FM_CHANNEL_SPACING_HZ = 200e3;
 const double CLUSTER_THRESHOLD_HZ = 100e3;
 const double FM_MIN_FREQ_HZ = 87.9e6;
 const double FM_MAX_FREQ_HZ = 107.9e6;
+const double FM_ANALYSIS_BAND_HZ = 150e3;
+const double MIN_BIN_WEIGHT = 1e-12;
+
+// Add constants for the filtered-band cross-correlation method
+const double STATION_FILTER_BW_HZ = 200e3;
+const int LPF_TAPS = 101; // Updated number of taps for stronger filtering
 
 // Function to wrap angle to [-pi, pi]
 double wrap_to_pi(double angle) {
@@ -115,6 +121,7 @@ struct Candidate {
     double station_freq_hz;
     double station_freq_mhz;
     double snapped_freq_hz;
+    double snapped_freq_mhz;
     double mag_rx0;
     double mag_rx1;
     double phi0;
@@ -123,8 +130,20 @@ struct Candidate {
     double dphi_calibrated_rad;
     double theta_calibrated_deg;
     double score;
+
+    std::string station_id;
     std::string callsign;
+    std::string station_name;
+    std::string city;
+    std::string hd_radio;
+    std::string has_repeaters_or_boosters;
+    std::string use_for_aoa;
+    bool trusted_for_aoa;
+    bool metadata_found;
+    std::string exclude_reason;
     std::string source_match;
+    int bins_used; // Add bins_used as the last field
+    int corr_samples_used; // Add to Candidate struct
 };
 
 // Function to snap to the nearest FM channel
@@ -141,6 +160,259 @@ double snap_to_nearest_channel(double freq, const std::vector<double>& fm_channe
     return closest_channel;
 }
 
+// Struct for station metadata
+struct StationMetadata {
+    double freq_mhz;
+    std::string callsign;
+    std::string station_name;
+    std::string city;
+    std::string hd_radio;
+    std::string has_repeaters_or_boosters;
+    std::string exclude_reason;
+    std::string use_for_aoa;
+    std::string source_url;
+};
+
+static std::string trim_copy(const std::string& s) {
+    size_t start = s.find_first_not_of(" \t\r\n");
+    if (start == std::string::npos) return "";
+    size_t end = s.find_last_not_of(" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
+
+static std::string upper_copy(std::string s) {
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) {
+        return static_cast<char>(std::toupper(c));
+    });
+    return s;
+}
+
+static bool is_yes(const std::string& s) {
+    std::string v = upper_copy(trim_copy(s));
+    return v == "YES" || v == "TRUE" || v == "1";
+}
+
+static std::vector<std::string> parse_csv_line(const std::string& line) {
+    std::vector<std::string> fields;
+    std::string cur;
+    bool in_quotes = false;
+
+    for (size_t i = 0; i < line.size(); ++i) {
+        char ch = line[i];
+        if (ch == '"') {
+            if (in_quotes && i + 1 < line.size() && line[i + 1] == '"') {
+                cur.push_back('"');
+                ++i;
+            } else {
+                in_quotes = !in_quotes;
+            }
+        } else if (ch == ',' && !in_quotes) {
+            fields.push_back(trim_copy(cur));
+            cur.clear();
+        } else {
+            cur.push_back(ch);
+        }
+    }
+    fields.push_back(trim_copy(cur));
+    return fields;
+}
+
+static std::string csv_escape(const std::string& s) {
+    if (s.find_first_of(",\"\n\r") == std::string::npos) return s;
+    std::string out = "\"";
+    for (char ch : s) {
+        if (ch == '"') out += "\"\"";
+        else out.push_back(ch);
+    }
+    out += "\"";
+    return out;
+}
+
+// Load station metadata from CSV file
+std::map<double, StationMetadata> load_station_metadata(const std::string& filepath) {
+    std::map<double, StationMetadata> metadata_map;
+    std::ifstream file(filepath);
+    if (!file.is_open()) {
+        std::cerr << "Warning: Metadata file " << filepath << " not found. Running in diagnostics mode.\n";
+        return metadata_map;
+    }
+
+    std::string line;
+    std::getline(file, line); // header
+    while (std::getline(file, line)) {
+        std::string trimmed = trim_copy(line);
+        if (trimmed.empty() || trimmed[0] == '#') continue;
+
+        auto fields = parse_csv_line(line);
+        if (fields.size() < 9) continue;
+
+        StationMetadata metadata;
+        try {
+            metadata.freq_mhz = std::stod(fields[0]);
+        } catch (...) {
+            continue;
+        }
+        metadata.callsign = fields[1];
+        metadata.station_name = fields[2];
+        metadata.city = fields[3];
+        metadata.hd_radio = fields[4].empty() ? "UNKNOWN" : upper_copy(fields[4]);
+        metadata.has_repeaters_or_boosters = fields[5].empty() ? "UNKNOWN" : upper_copy(fields[5]);
+        metadata.exclude_reason = fields[6];
+        metadata.use_for_aoa = fields[7].empty() ? "NO" : upper_copy(fields[7]);
+        metadata.source_url = fields[8];
+
+        double snapped_freq = std::round(metadata.freq_mhz * 10.0) / 10.0;
+        metadata_map[snapped_freq] = metadata;
+    }
+
+    return metadata_map;
+}
+
+// Band phase computation result
+struct BandPhaseResult {
+    double dphi_rad;
+    double mag_rx0_sum;
+    double mag_rx1_sum;
+    double score;
+    int bins_used;
+};
+
+// Compute phase difference and other metrics over a band of FFT bins
+BandPhaseResult compute_band_phase(
+    const std::vector<std::complex<float>>& fft_rx0,
+    const std::vector<std::complex<float>>& fft_rx1,
+    int center_bin,
+    double sample_rate_hz) {
+
+    BandPhaseResult result = {0.0, 0.0, 0.0, 0.0, 0};
+    double bin_hz = sample_rate_hz / FFT_LEN;
+    int half_bins = static_cast<int>(std::round((FM_ANALYSIS_BAND_HZ / 2.0) / bin_hz));
+    std::complex<double> weighted_sum(0.0, 0.0);
+
+    for (int b = center_bin - half_bins; b <= center_bin + half_bins; ++b) {
+        if (b <= IGNORE_BINS || b >= FFT_LEN / 2) continue;
+
+        std::complex<double> v0 = fft_rx0[b];
+        std::complex<double> v1 = fft_rx1[b];
+        double mag0 = std::abs(v0);
+        double mag1 = std::abs(v1);
+        std::complex<double> cross = v1 * std::conj(v0);
+        double cross_mag = std::abs(cross);
+
+        if (cross_mag < MIN_BIN_WEIGHT) continue;
+
+        weighted_sum += cross;
+        result.mag_rx0_sum += mag0;
+        result.mag_rx1_sum += mag1;
+        result.bins_used++;
+    }
+
+    if (result.bins_used > 0) {
+        result.dphi_rad = std::arg(weighted_sum);
+        result.score = std::min(result.mag_rx0_sum, result.mag_rx1_sum) / std::max(1, result.bins_used);
+    }
+
+    return result;
+}
+
+// Add helper function to mix signal to baseband
+std::vector<std::complex<float>> mix_to_baseband(
+    const std::vector<std::complex<float>>& x,
+    double freq_offset_hz,
+    double sample_rate_hz
+) {
+    std::vector<std::complex<float>> baseband(x.size());
+    for (size_t n = 0; n < x.size(); ++n) {
+        double phase = -2.0 * M_PI * freq_offset_hz * n / sample_rate_hz;
+        baseband[n] = x[n] * std::exp(std::complex<float>(0, phase));
+    }
+    return baseband;
+}
+
+// Add helper function for low-pass filtering using moving average
+std::vector<std::complex<float>> lowpass_moving_average(
+    const std::vector<std::complex<float>>& x,
+    int taps
+) {
+    // Create Hamming window weights
+    std::vector<float> weights(taps);
+    for (int i = 0; i < taps; ++i) {
+        weights[i] = 0.54 - 0.46 * std::cos(2.0 * M_PI * i / (taps - 1));
+    }
+
+    // Apply centered convolution with edge handling
+    std::vector<std::complex<float>> filtered(x.size());
+    for (size_t n = 0; n < x.size(); ++n) {
+        std::complex<float> sum = 0;
+        float weight_sum = 0.0f;
+        for (int k = -taps / 2; k <= taps / 2; ++k) {
+            if (n + k >= 0 && n + k < x.size()) {
+                sum += x[n + k] * weights[k + taps / 2];
+                weight_sum += weights[k + taps / 2];
+            }
+        }
+        filtered[n] = weight_sum > 0 ? sum / weight_sum : 0.0f;
+    }
+    return filtered;
+}
+
+// Helper function to compute filtered cross-correlation phase
+struct CorrPhaseResult {
+    double dphi_rad;
+    double score;
+    int samples_used;
+};
+
+CorrPhaseResult compute_filtered_cross_phase(
+    const std::vector<std::complex<float>>& rx0_time,
+    const std::vector<std::complex<float>>& rx1_time,
+    double station_freq_hz,
+    double rf_center_hz,
+    double sample_rate_hz
+) {
+    double freq_offset_hz = station_freq_hz - rf_center_hz;
+    auto mixed_rx0 = mix_to_baseband(rx0_time, freq_offset_hz, sample_rate_hz);
+    auto mixed_rx1 = mix_to_baseband(rx1_time, freq_offset_hz, sample_rate_hz);
+
+    auto filtered_rx0 = lowpass_moving_average(mixed_rx0, LPF_TAPS);
+    auto filtered_rx1 = lowpass_moving_average(mixed_rx1, LPF_TAPS);
+
+    std::complex<float> cross_sum = 0;
+    int samples_used = 0;
+    for (size_t n = 0; n < filtered_rx0.size(); ++n) {
+        cross_sum += filtered_rx1[n] * std::conj(filtered_rx0[n]);
+        ++samples_used;
+    }
+
+    CorrPhaseResult result;
+    if (std::abs(cross_sum) < 1e-6) {
+        return {0.0, 0.0, 0};
+    }
+
+    result.dphi_rad = std::arg(cross_sum);
+    result.score = std::abs(cross_sum) / samples_used;
+    result.samples_used = samples_used;
+    return result;
+}
+
+// Function to make phase physically valid
+double make_phase_physically_valid(double dphi, double lambda, double antenna_spacing_m) {
+    double max_phase = 2.0 * M_PI * antenna_spacing_m / lambda;
+
+    double best = dphi;
+    double best_abs = std::abs(dphi);
+
+    for (int k = -2; k <= 2; k++) {
+        double candidate = dphi + 2.0 * M_PI * k;
+        if (std::abs(candidate) <= max_phase && std::abs(candidate) < best_abs) {
+            best = candidate;
+            best_abs = std::abs(candidate);
+        }
+    }
+
+    return best;
+}
+
 // Main processing function
 void process_window(const std::vector<std::complex<float>>& rx0,
                     const std::vector<std::complex<float>>& rx1,
@@ -151,6 +423,7 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                     double calibration_bias_rad,
                     const std::map<double, std::string>& station_db,
                     const std::vector<double>& fm_channels,
+                    const std::map<double, StationMetadata>& station_metadata,
                     int top_n_stations,
                     std::ofstream& csv_file) {
     // Copy rx0/rx1 to FFT buffers
@@ -167,7 +440,6 @@ void process_window(const std::vector<std::complex<float>>& rx0,
     // Process peaks into station candidates
     std::map<double, Candidate> grouped_candidates;
     for (const auto& peak : peaks) {
-        // Fix peak usage
         int bin = peak.first;
         double peak_mag = peak.second;
 
@@ -175,43 +447,53 @@ void process_window(const std::vector<std::complex<float>>& rx0,
         double station_freq_hz = rf_center_hz + freq_offset_hz;
         double snapped_freq_hz = snap_to_nearest_channel(station_freq_hz, fm_channels);
 
-        // Compute magnitudes and phases
-        std::complex<double> rx0_val = fft_rx0[bin];
-        std::complex<double> rx1_val = fft_rx1[bin];
-        double mag_rx0 = std::abs(rx0_val);
-        double mag_rx1 = std::abs(rx1_val);
-        double phi0 = std::atan2(rx0_val.imag(), rx0_val.real());
-        double phi1 = std::atan2(rx1_val.imag(), rx1_val.real());
-        double dphi_raw_rad = wrap_to_pi(phi1 - phi0);
-        double dphi_calibrated_rad = wrap_to_pi(dphi_raw_rad - calibration_bias_rad);
+        int snapped_center_bin = static_cast<int>(
+            std::round((snapped_freq_hz - rf_center_hz) * FFT_LEN / sample_rate_hz)
+        );
 
-        // Convert to degrees
-        // double dphi_raw_deg = dphi_raw_rad * 180.0 / M_PI;
-        // double dphi_calibrated_deg = dphi_calibrated_rad * 180.0 / M_PI;
+        if (snapped_center_bin <= IGNORE_BINS || snapped_center_bin >= FFT_LEN / 2) {
+            continue; // Skip this candidate
+        }
 
-        // // Use dphi_calibrated_rad in AoA calculation
-        // double lambda = c / station_freq_hz;
-        // double x = dphi_calibrated_rad * lambda / (2.0 * M_PI * antenna_spacing_m);
-        // double theta_calibrated_deg;
-        // std::string needs_calibration;
-        // if (std::abs(x) <= 1.0) {
-        //     theta_calibrated_deg = std::asin(x) * 180.0 / M_PI;
-        //     needs_calibration = "NO";
-        // } else {
-        //     theta_calibrated_deg = NAN;
-        //     needs_calibration = "YES";
-        // }
+        BandPhaseResult band = compute_band_phase(
+            fft_rx0,
+            fft_rx1,
+            snapped_center_bin,
+            sample_rate_hz
+        );
+
+        double mag_rx0 = band.bins_used > 0 ? band.mag_rx0_sum / band.bins_used : 0.0;
+        double mag_rx1 = band.bins_used > 0 ? band.mag_rx1_sum / band.bins_used : 0.0;
+
+        CorrPhaseResult corr = compute_filtered_cross_phase(
+            rx0,
+            rx1,
+            snapped_freq_hz,
+            rf_center_hz,
+            sample_rate_hz
+        );
+
+        double dphi_raw_rad = wrap_to_pi(corr.dphi_rad);
+        double score = corr.score;
+
+        double phi0 = std::atan2(fft_rx0[bin].imag(), fft_rx0[bin].real());
+        double phi1 = std::atan2(fft_rx1[bin].imag(), fft_rx1[bin].real());
 
         // Convert to degrees
         double dphi_raw_deg = dphi_raw_rad * 180.0 / M_PI;
-        double dphi_calibrated_deg = dphi_calibrated_rad * 180.0 / M_PI;
 
         // AoA calculation
         const double c = 299792458.0;
-
-        // IMPORTANT: station_freq_hz must be in Hz, e.g. 98.1e6, not 98.1
         double lambda = c / station_freq_hz;
 
+        double dphi_calibrated_rad = dphi_raw_rad - calibration_bias_rad;
+        dphi_calibrated_rad = make_phase_physically_valid(
+            dphi_calibrated_rad,
+            lambda,
+            antenna_spacing_m
+        );
+
+        double dphi_calibrated_deg = dphi_calibrated_rad * 180.0 / M_PI;
         double x = dphi_calibrated_rad * lambda / (2.0 * M_PI * antenna_spacing_m);
 
         double theta_calibrated_deg = NAN;
@@ -228,10 +510,48 @@ void process_window(const std::vector<std::complex<float>>& rx0,
             source_match = "KML_MATCH";
         }
 
+        // Station metadata lookup. Keep diagnostics even when not trusted.
+        double snapped_freq_mhz = std::round((snapped_freq_hz / 1e6) * 10.0) / 10.0;
+        
+        std::ostringstream sid;
+        sid << std::fixed << std::setprecision(1) << snapped_freq_mhz << "MHz";
+        std::string station_id = sid.str();
+
+        std::string station_name = "UNKNOWN";
+        std::string city = "UNKNOWN";
+        std::string hd_radio = "NO";
+        std::string has_repeaters_or_boosters = "NO";
+        std::string exclude_reason = "";
+        std::string use_for_aoa = "NO";
+        bool metadata_found = false;
+
+        auto metadata_it = station_metadata.find(snapped_freq_mhz);
+        if (metadata_it != station_metadata.end()) {
+            const auto& metadata = metadata_it->second;
+            station_id = metadata.callsign.empty() ? station_id : metadata.callsign;
+            callsign = metadata.callsign.empty() ? callsign : metadata.callsign;
+            station_name = metadata.station_name.empty() ? "UNKNOWN" : metadata.station_name;
+            city = metadata.city.empty() ? "UNKNOWN" : metadata.city;
+            hd_radio = metadata.hd_radio.empty() ? "UNKNOWN" : metadata.hd_radio;
+            has_repeaters_or_boosters = metadata.has_repeaters_or_boosters.empty() ? "UNKNOWN" : metadata.has_repeaters_or_boosters;
+            exclude_reason = metadata.exclude_reason;
+            use_for_aoa = metadata.use_for_aoa.empty() ? "NO" : metadata.use_for_aoa;
+            metadata_found = true;
+        }
+
+        bool trusted_for_aoa = metadata_found && is_yes(use_for_aoa) && !is_yes(has_repeaters_or_boosters);
+        if (!trusted_for_aoa && exclude_reason.empty()) {
+            if (!metadata_found) exclude_reason = "metadata missing";
+            else if (!is_yes(use_for_aoa)) exclude_reason = "not enabled for final AoA";
+            else if (is_yes(has_repeaters_or_boosters)) exclude_reason = "has repeaters/boosters";
+        }
+
         Candidate candidate = {bin, freq_offset_hz, station_freq_hz, station_freq_hz / 1e6,
-                               snapped_freq_hz, mag_rx0, mag_rx1, phi0, phi1,
+                               snapped_freq_hz, snapped_freq_hz / 1e6, mag_rx0, mag_rx1, phi0, phi1,
                                dphi_raw_rad, dphi_calibrated_rad, theta_calibrated_deg,
-                               mag_rx0, callsign, source_match};
+                               score, station_id, callsign, station_name, city, hd_radio,
+                               has_repeaters_or_boosters, use_for_aoa, trusted_for_aoa,
+                               metadata_found, exclude_reason, source_match, band.bins_used, corr.samples_used};
 
         if (!grouped_candidates.count(snapped_freq_hz) ||
             grouped_candidates[snapped_freq_hz].score < candidate.score) {
@@ -259,6 +579,32 @@ void process_window(const std::vector<std::complex<float>>& rx0,
     std::sort(sorted_candidates.begin(), sorted_candidates.end(), [](const Candidate& a, const Candidate& b) {
         return a.score > b.score;
     });
+    
+
+    std::vector<Candidate> separated_candidates;
+
+    for (const auto& candidate : sorted_candidates) {
+        bool too_close = false;
+
+        for (const auto& accepted : separated_candidates) {
+            double diff_mhz = std::abs(
+                (candidate.snapped_freq_hz / 1e6) -
+                (accepted.snapped_freq_hz / 1e6)
+            );
+
+            if (diff_mhz <= 0.25) {
+                too_close = true;
+                break;
+            }
+        }
+
+        if (!too_close) {
+            separated_candidates.push_back(candidate);
+        }
+    }
+
+    sorted_candidates = separated_candidates;
+
     if (sorted_candidates.size() > top_n_stations) {
         sorted_candidates.resize(top_n_stations);
     }
@@ -269,12 +615,21 @@ void process_window(const std::vector<std::complex<float>>& rx0,
         csv_file << window_index << ","
                  << (window_index * FFT_LEN / sample_rate_hz) << ","
                  << station_rank++ << ","
+                 << csv_escape(candidate.station_id) << ","
                  << candidate.bin << ","
                  << candidate.freq_offset_hz << ","
                  << candidate.station_freq_hz << ","
                  << candidate.station_freq_mhz << ","
-                 << candidate.snapped_freq_hz / 1e6 << ","
-                 << candidate.callsign << ","
+                 << candidate.snapped_freq_mhz << ","
+                 << csv_escape(candidate.callsign) << ","
+                 << csv_escape(candidate.station_name) << ","
+                 << csv_escape(candidate.city) << ","
+                 << candidate.hd_radio << ","
+                 << candidate.has_repeaters_or_boosters << ","
+                 << candidate.use_for_aoa << ","
+                 << (candidate.trusted_for_aoa ? "YES" : "NO") << ","
+                 << csv_escape(candidate.exclude_reason) << ","
+                 << (candidate.metadata_found ? "YES" : "NO") << ","
                  << candidate.score << ","
                  << candidate.mag_rx0 << ","
                  << candidate.mag_rx1 << ","
@@ -308,41 +663,22 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    std::string output_path = "../output/multistation_aoa_calibrated.csv";
-    std::ofstream csv_file(output_path);
-    csv_file << "window_index,time_sec,station_rank,bin,freq_offset_hz,station_freq_hz,station_freq_mhz,snapped_freq_mhz,callsign,score,mag_rx0,mag_rx1,dphi_raw_rad,dphi_raw_deg,calibration_bias_rad,dphi_calibrated_rad,dphi_calibrated_deg,theta_calibrated_deg,needs_calibration,source_match\n";
-
     std::vector<std::complex<float>> buffer(2 * FFT_LEN);
     std::vector<std::complex<float>> rx0(FFT_LEN);
     std::vector<std::complex<float>> rx1(FFT_LEN);
-    
 
     std::map<double, std::string> station_db = parse_fmq_kml("../data/fmq.kml");
     std::vector<double> fm_channels = generate_fm_channels();
+    std::map<double, StationMetadata> station_metadata = load_station_metadata("../data/chicago_fm_station_metadata.csv");
 
+    // PASS 1: estimate calibration bias before writing CSV rows.
     double calibration_bias_rad = 0.0;
-    int calibration_count = 0;
+    std::vector<double> calibration_dphis;
 
-    // calibration pass here
-    // update calibration_bias_rad
-    int window_index = 0;
-    while (window_index < num_windows &&
+    int cal_window = 0;
+    while (cal_window < num_windows &&
            input_file.read(reinterpret_cast<char*>(buffer.data()),
                            buffer.size() * sizeof(std::complex<float>))) {
-        for (int i = 0; i < FFT_LEN; ++i) {
-            rx0[i] = buffer[2 * i];
-            rx1[i] = buffer[2 * i + 1];
-        }
-
-        process_window(rx0, rx1, sample_rate_hz, rf_center_hz, antenna_spacing_m,
-                       window_index, calibration_bias_rad, station_db, fm_channels,
-                       top_n_stations, csv_file);
-        ++window_index;
-    }
-
-    // Restore calibration pass
-    std::vector<double> calibration_dphis;
-    for (int cal_window = 0; cal_window < 100 && input_file.read(reinterpret_cast<char*>(buffer.data()), buffer.size() * sizeof(std::complex<float>)); ++cal_window) {
         for (int i = 0; i < FFT_LEN; ++i) {
             rx0[i] = buffer[2 * i];
             rx1[i] = buffer[2 * i + 1];
@@ -354,18 +690,59 @@ int main(int argc, char* argv[]) {
         auto peaks = detect_peaks(rx0);
         if (!peaks.empty()) {
             int strongest_bin = peaks[0].first;
-            std::complex<double> rx0_val = rx0[strongest_bin];
-            std::complex<double> rx1_val = rx1[strongest_bin];
-            double phi0 = std::atan2(rx0_val.imag(), rx0_val.real());
-            double phi1 = std::atan2(rx1_val.imag(), rx1_val.real());
-            double dphi = wrap_to_pi(phi1 - phi0);
-            calibration_dphis.push_back(dphi);
+            BandPhaseResult band = compute_band_phase(rx0, rx1, strongest_bin, sample_rate_hz);
+            if (band.bins_used > 0) {
+                double dphi = wrap_to_pi(band.dphi_rad);
+                calibration_dphis.push_back(dphi);
+            }
         }
+
+        ++cal_window;
     }
 
-    calibration_bias_rad = std::accumulate(calibration_dphis.begin(), calibration_dphis.end(), 0.0) / calibration_dphis.size();
+    if (!calibration_dphis.empty()) {
+        calibration_bias_rad = std::accumulate(calibration_dphis.begin(),
+                                               calibration_dphis.end(), 0.0) /
+                               static_cast<double>(calibration_dphis.size());
+    } else {
+        std::cerr << "Warning: no calibration peaks found; using zero calibration bias.\n";
+    }
+
     std::cerr << "Calibration Bias (rad): " << calibration_bias_rad << "\n";
     std::cerr << "Calibration Bias (deg): " << (calibration_bias_rad * 180.0 / M_PI) << "\n";
+
+    // Rewind file for PASS 2.
+    input_file.clear();
+    input_file.seekg(0, std::ios::beg);
+    if (!input_file) {
+        std::cerr << "Error: Unable to rewind file " << file_path << "\n";
+        return 1;
+    }
+
+    std::string output_path = "../output/multistation_aoa_calibrated.csv";
+    std::ofstream csv_file(output_path);
+    if (!csv_file) {
+        std::cerr << "Error: Unable to open output file " << output_path << "\n";
+        return 1;
+    }
+
+    csv_file << "window_index,time_sec,station_rank,station_id,bin,freq_offset_hz,station_freq_hz,station_freq_mhz,snapped_freq_mhz,callsign,station_name,city,hd_radio,has_repeaters_or_boosters,use_for_aoa,trusted_for_aoa,exclude_reason,metadata_found,score,mag_rx0,mag_rx1,dphi_raw_rad,dphi_raw_deg,calibration_bias_rad,dphi_calibrated_rad,dphi_calibrated_deg,theta_calibrated_deg,needs_calibration,source_match\n";
+
+    // PASS 2: process windows with calibrated bias and write CSV.
+    int window_index = 0;
+    while (window_index < num_windows &&
+           input_file.read(reinterpret_cast<char*>(buffer.data()),
+                           buffer.size() * sizeof(std::complex<float>))) {
+        for (int i = 0; i < FFT_LEN; ++i) {
+            rx0[i] = buffer[2 * i];
+            rx1[i] = buffer[2 * i + 1];
+        }
+
+        process_window(rx0, rx1, sample_rate_hz, rf_center_hz, antenna_spacing_m,
+                       window_index, calibration_bias_rad, station_db, fm_channels,
+                       station_metadata, top_n_stations, csv_file);
+        ++window_index;
+    }
 
     std::cout << "CSV output path: " << output_path << "\n";
     return 0;
