@@ -1,7 +1,10 @@
-Total rows: 200
-Trusted station count: 8
-Trusted station list: WBMX, WTMX, WGCI, WOJO, WCFS, WXRD, WKQX, WHRU
-High-confidence station count: 2
-High-confidence station list: WOJO, WXRD
-Rows needing calibration: 121
+Total rows: 1000
+Trusted station count: 10
+Trusted station list: WBMX, WTMX, WGCI, WOJO, WCFS, WXRD, WKQX, WHRU, WCFL, WKSC
+High-confidence station count: 5
+High-confidence station list: WHRU, WKQX, WOJO, WTMX, WXRD
+Rows needing calibration: 652
 Trusted plots show all matched stations. High-confidence plot shows only stations passing stricter reliability filters.
+XSPEC-used rows: 53
+XSPEC valid theta rows: 53
+XSPEC stations: WHRU, WKQX, WTMX

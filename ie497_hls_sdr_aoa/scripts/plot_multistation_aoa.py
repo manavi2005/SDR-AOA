@@ -164,6 +164,18 @@ def generate_summary(df, trusted_df, high_conf_df, output_dir):
     summary.append(f"Rows needing calibration: {(df['needs_calibration'].astype(str).str.upper() == 'YES').sum()}")
     summary.append("Trusted plots show all matched stations. High-confidence plot shows only stations passing stricter reliability filters.")
 
+    # --- XSPEC diagnostics ---
+    xspec_df = df[df["corr_samples_used"] > 0]
+
+    summary.append(f"XSPEC-used rows: {len(xspec_df)}")
+    summary.append(f"XSPEC valid theta rows: {xspec_df['theta_calibrated_deg'].notna().sum()}")
+
+    if len(xspec_df) > 0:
+        summary.append(f"XSPEC stations: {', '.join(sorted(xspec_df['station_id'].dropna().unique()))}")
+    else:
+        summary.append("XSPEC stations: NONE")
+
+
     summary_text = '\n'.join(summary)
     print(summary_text)
 

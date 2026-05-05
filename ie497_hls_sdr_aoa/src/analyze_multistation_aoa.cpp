@@ -673,11 +673,53 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                 rf_center_hz,
                 sample_rate_hz
             );
+            if (candidate.mag_rx0 < 1.0 || candidate.mag_rx1 < 1.0) {
+                continue;
+            }
 
-            if (xs.samples_used > 0 && xs.score > 1e-5) {
+            if (xs.samples_used > 1500 &&
+                xs.score > 2.5e-5 && std::abs(xs.dphi_rad) < 2.5) {
+
+                double xs_dphi_raw = std::atan2(std::sin(xs_dphi_raw), std::cos(xs_dphi_raw));
+                if (std::abs(xs_dphi_raw) > 1.0) { // ~57 degrees
+                    continue;
+                }
+                static std::map<std::string, double> prev_phase;
+
+                // bool stable = true;
+                // if (prev_phase.count(candidate.station_id)) {
+                //     double delta = std::abs(xs_dphi_raw - prev_phase[candidate.station_id]);
+                //     if (delta > 0.5) {
+                //         stable = false;
+                //     }
+                // }
+
+                prev_phase[candidate.station_id] = xs_dphi_raw;
+
+                // if (!stable) {
+                //     continue;
+                // }
+                const double c = 299792458.0;
+                double lambda = c / candidate.station_freq_hz;
+
+                double xs_dphi_cal = wrap_to_pi(xs_dphi_raw - calibration_bias_rad);
+                xs_dphi_cal = make_phase_physically_valid(
+                    xs_dphi_cal,
+                    lambda,
+                    antenna_spacing_m
+                );
+
+                double x = xs_dphi_cal * lambda / (2.0 * M_PI * antenna_spacing_m);
                 candidate.corr_samples_used = xs.samples_used;
+
+                if (std::abs(x) <= 1.0) {
+                    candidate.dphi_raw_rad = xs_dphi_raw;
+                    candidate.dphi_calibrated_rad = xs_dphi_cal;
+                    candidate.theta_calibrated_deg = std::asin(x) * 180.0 / M_PI;
+                    candidate.score = xs.score * candidate.mag_rx0 * candidate.mag_rx1;
+                }
                 if (corr_count == 0) {
-                    std::cout << "XSPEC DEBUG station_id=" << candidate.station_id
+                    std::cout << "XSPEC HYBRID station_id=" << candidate.station_id
                             << " samples_used=" << xs.samples_used
                             << " xspec_score=" << xs.score
                             << " dphi_xspec_deg=" << xs.dphi_rad * 180.0 / M_PI
