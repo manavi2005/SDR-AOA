@@ -31,6 +31,8 @@ const double XSPEC_MIN_SCORE = 2.5e-5;
 const int XSPEC_MIN_SAMPLES = 1500;
 const double XSPEC_MAX_ABS_PHASE_RAD = 1.0;
 const double MIN_RX_MAG_FOR_XSPEC = 1.0;
+const double THETA_SMOOTH_ALPHA = 0.3;
+const double MAX_THETA_JUMP_DEG = 40.0;
 
 // Add constants for the filtered-band cross-correlation method
 // const double STATION_FILTER_BW_HZ = 200e3;
@@ -657,6 +659,41 @@ void process_window(const std::vector<std::complex<float>>& rx0,
             separated_candidates.push_back(candidate);
         }
     }
+    double weighted_theta = 0.0;
+    double total_weight = 0.0;
+
+    for (const auto& candidate : sorted_candidates) {
+        if (!candidate.trusted_for_aoa || std::isnan(candidate.theta_calibrated_deg))
+            continue;
+
+        double w = std::log(1 + candidate.score * 1e5);
+
+        if (candidate.station_id == "WXRD") {
+            w *= 0.2;
+        }
+
+        weighted_theta += w * candidate.theta_calibrated_deg;
+        total_weight += w;
+    }
+
+    double fused_theta = NAN;
+    if (total_weight > 0.0) {
+        fused_theta = weighted_theta / total_weight;
+    }
+
+
+    static double prev_fused_theta = NAN;
+
+    if (!std::isnan(fused_theta)) {
+        if (!std::isnan(prev_fused_theta)) {
+            fused_theta = 0.85 * prev_fused_theta + 0.15 * fused_theta;
+        }
+        prev_fused_theta = fused_theta;
+    }
+    // ===== LOG IT =====
+    if (!std::isnan(fused_theta)) {
+        std::cout << "FUSED THETA: " << fused_theta << std::endl;
+    }
 
     sorted_candidates = separated_candidates;
 
@@ -731,6 +768,30 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                 corr_count++;
             }
         }
+    }
+
+    static std::map<std::string, double> prev_theta_by_station;
+    for (auto& candidate : sorted_candidates) {
+        if (!candidate.trusted_for_aoa || std::isnan(candidate.theta_calibrated_deg)) {
+            continue;
+        }
+
+        auto it = prev_theta_by_station.find(candidate.station_id);
+
+        if (it != prev_theta_by_station.end()) {
+            double prev_theta = it->second;
+            double jump = std::abs(candidate.theta_calibrated_deg - prev_theta);
+
+            if (jump > MAX_THETA_JUMP_DEG) {
+                candidate.theta_calibrated_deg = prev_theta;
+            } else {
+                candidate.theta_calibrated_deg =
+                    (1.0 - THETA_SMOOTH_ALPHA) * prev_theta +
+                    THETA_SMOOTH_ALPHA * candidate.theta_calibrated_deg;
+            }
+        }
+
+        prev_theta_by_station[candidate.station_id] = candidate.theta_calibrated_deg;
     }
     // Write to CSV
     int station_rank = 1;
