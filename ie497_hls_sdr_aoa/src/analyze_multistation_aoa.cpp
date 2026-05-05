@@ -27,6 +27,10 @@ const double FM_ANALYSIS_BAND_HZ = 150e3;
 const double MIN_BIN_WEIGHT = 1e-12;
 const int FIR_TAPS = 129;
 const double FIR_CUTOFF_HZ = 100e3;
+const double XSPEC_MIN_SCORE = 2.5e-5;
+const int XSPEC_MIN_SAMPLES = 1500;
+const double XSPEC_MAX_ABS_PHASE_RAD = 1.0;
+const double MIN_RX_MAG_FOR_XSPEC = 1.0;
 
 // Add constants for the filtered-band cross-correlation method
 // const double STATION_FILTER_BW_HZ = 200e3;
@@ -673,15 +677,14 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                 rf_center_hz,
                 sample_rate_hz
             );
-            if (candidate.mag_rx0 < 1.0 || candidate.mag_rx1 < 1.0) {
+            if (candidate.mag_rx0 < MIN_RX_MAG_FOR_XSPEC || candidate.mag_rx1 < MIN_RX_MAG_FOR_XSPEC){
                 continue;
             }
 
-            if (xs.samples_used > 1500 &&
-                xs.score > 2.5e-5 && std::abs(xs.dphi_rad) < 2.5) {
+            if (xs.samples_used > XSPEC_MIN_SAMPLES && xs.score > XSPEC_MIN_SCORE && std::abs(xs.dphi_rad) < 2.5) {
 
                 double xs_dphi_raw = std::atan2(std::sin(xs_dphi_raw), std::cos(xs_dphi_raw));
-                if (std::abs(xs_dphi_raw) > 1.0) { // ~57 degrees
+                if (std::abs(xs_dphi_raw) > XSPEC_MAX_ABS_PHASE_RAD) {
                     continue;
                 }
                 static std::map<std::string, double> prev_phase;
@@ -718,14 +721,13 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                     candidate.theta_calibrated_deg = std::asin(x) * 180.0 / M_PI;
                     candidate.score = xs.score * candidate.mag_rx0 * candidate.mag_rx1;
                 }
-                if (corr_count == 0) {
-                    std::cout << "XSPEC HYBRID station_id=" << candidate.station_id
+                if (corr_count < 5) {
+                    std::cout << "XSPEC ACCEPTED station_id=" << candidate.station_id
                             << " samples_used=" << xs.samples_used
                             << " xspec_score=" << xs.score
                             << " dphi_xspec_deg=" << xs.dphi_rad * 180.0 / M_PI
                             << "\n";
                 }
-
                 corr_count++;
             }
         }
