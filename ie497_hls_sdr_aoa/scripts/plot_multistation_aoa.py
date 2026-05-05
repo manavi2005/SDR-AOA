@@ -49,21 +49,33 @@ def main():
     trusted_df = df[(df['metadata_found'] == 'YES') & (df['trusted_for_aoa'] == 'YES')]
     trusted_df = trusted_df[~trusted_df['station_id'].str.endswith('MHz')]
 
-    # Create high_conf_df
-    counts = trusted_df['station_id'].value_counts()
-    valid_stations = counts[counts >= 20].index
+    # Create high_conf_df with updated filtering logic
+    high_conf_df = pd.DataFrame()
+    reasons = []
 
-    station_means = trusted_df.groupby('station_id')['score'].mean()
-    high_score_stations = station_means[station_means >= 5].index
+    for station_id, group in trusted_df.groupby('station_id'):
+        valid_theta_count = group['theta_calibrated_deg'].notna().sum()
+        theta_std = group['theta_calibrated_deg'].std()
+        mean_score = group['score'].mean()
+        mean_mag_rx0 = group['mag_rx0'].mean()
 
-    station_stds = trusted_df.groupby('station_id')['theta_calibrated_deg'].std()
-    stable_stations = station_stds[station_stds <= 10].index
+        if (
+            valid_theta_count >= 3 and
+            theta_std < 20 and
+            (mean_score > 1e-5 or mean_mag_rx0 > 1.0)
+        ):
+            high_conf_df = pd.concat([high_conf_df, group])
+        else:
+            reasons.append(
+                f"station_id={station_id}, valid_theta_count={valid_theta_count}, "
+                f"theta_std={theta_std:.2f}, mean_score={mean_score:.2e}, "
+                f"mean_mag_rx0={mean_mag_rx0:.2f}"
+            )
 
-    high_conf_stations = valid_stations.intersection(high_score_stations).intersection(stable_stations)
-
-    high_conf_df = trusted_df[trusted_df['station_id'].isin(high_conf_stations)]
-    high_conf_df = high_conf_df[high_conf_df['theta_calibrated_deg'].notna()]
-    high_conf_df = high_conf_df[high_conf_df['theta_calibrated_deg'].abs() <= 90]
+    if high_conf_df.empty:
+        print("No high-confidence stations found. Reasons:")
+        for reason in reasons:
+            print(reason)
 
     # Generate plots
     plot_theta_calibrated_over_time(trusted_df, output_dir)
@@ -136,7 +148,8 @@ def plot_high_confidence_aoa_by_station(df, output_dir):
     plt.title('High-Confidence Calibrated AoA vs Time by Station')
     plt.xlabel('Time (s)')
     plt.ylabel('Calibrated AoA (degrees)')
-    plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
+    if not df.empty:
+        plt.legend(loc='center left', bbox_to_anchor=(1, 0.5))
     plt.tight_layout()
     plt.savefig(output_dir / 'high_confidence_aoa_by_station.png')
     plt.close()

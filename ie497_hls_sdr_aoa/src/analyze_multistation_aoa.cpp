@@ -25,10 +25,19 @@ const double FM_MIN_FREQ_HZ = 87.9e6;
 const double FM_MAX_FREQ_HZ = 107.9e6;
 const double FM_ANALYSIS_BAND_HZ = 150e3;
 const double MIN_BIN_WEIGHT = 1e-12;
+const int FIR_TAPS = 129;
+const double FIR_CUTOFF_HZ = 100e3;
 
 // Add constants for the filtered-band cross-correlation method
-const double STATION_FILTER_BW_HZ = 200e3;
-const int LPF_TAPS = 101; // Updated number of taps for stronger filtering
+// const double STATION_FILTER_BW_HZ = 200e3;
+// const int LPF_TAPS = 101; // Updated number of taps for stronger filtering
+
+// Step A: Add constants near existing constants
+const int CORR_DECIMATION = 4;
+const int CORR_MAX_STATIONS_PER_WINDOW = 3;
+
+// Add constant for maximum correlation lag
+// const int MAX_CORR_LAG = 20;
 
 // Function to wrap angle to [-pi, pi]
 double wrap_to_pi(double angle) {
@@ -315,86 +324,6 @@ BandPhaseResult compute_band_phase(
     return result;
 }
 
-// Add helper function to mix signal to baseband
-std::vector<std::complex<float>> mix_to_baseband(
-    const std::vector<std::complex<float>>& x,
-    double freq_offset_hz,
-    double sample_rate_hz
-) {
-    std::vector<std::complex<float>> baseband(x.size());
-    for (size_t n = 0; n < x.size(); ++n) {
-        double phase = -2.0 * M_PI * freq_offset_hz * n / sample_rate_hz;
-        baseband[n] = x[n] * std::exp(std::complex<float>(0, phase));
-    }
-    return baseband;
-}
-
-// Add helper function for low-pass filtering using moving average
-std::vector<std::complex<float>> lowpass_moving_average(
-    const std::vector<std::complex<float>>& x,
-    int taps
-) {
-    // Create Hamming window weights
-    std::vector<float> weights(taps);
-    for (int i = 0; i < taps; ++i) {
-        weights[i] = 0.54 - 0.46 * std::cos(2.0 * M_PI * i / (taps - 1));
-    }
-
-    // Apply centered convolution with edge handling
-    std::vector<std::complex<float>> filtered(x.size());
-    for (size_t n = 0; n < x.size(); ++n) {
-        std::complex<float> sum = 0;
-        float weight_sum = 0.0f;
-        for (int k = -taps / 2; k <= taps / 2; ++k) {
-            if (n + k >= 0 && n + k < x.size()) {
-                sum += x[n + k] * weights[k + taps / 2];
-                weight_sum += weights[k + taps / 2];
-            }
-        }
-        filtered[n] = weight_sum > 0 ? sum / weight_sum : 0.0f;
-    }
-    return filtered;
-}
-
-// Helper function to compute filtered cross-correlation phase
-struct CorrPhaseResult {
-    double dphi_rad;
-    double score;
-    int samples_used;
-};
-
-CorrPhaseResult compute_filtered_cross_phase(
-    const std::vector<std::complex<float>>& rx0_time,
-    const std::vector<std::complex<float>>& rx1_time,
-    double station_freq_hz,
-    double rf_center_hz,
-    double sample_rate_hz
-) {
-    double freq_offset_hz = station_freq_hz - rf_center_hz;
-    auto mixed_rx0 = mix_to_baseband(rx0_time, freq_offset_hz, sample_rate_hz);
-    auto mixed_rx1 = mix_to_baseband(rx1_time, freq_offset_hz, sample_rate_hz);
-
-    auto filtered_rx0 = lowpass_moving_average(mixed_rx0, LPF_TAPS);
-    auto filtered_rx1 = lowpass_moving_average(mixed_rx1, LPF_TAPS);
-
-    std::complex<float> cross_sum = 0;
-    int samples_used = 0;
-    for (size_t n = 0; n < filtered_rx0.size(); ++n) {
-        cross_sum += filtered_rx1[n] * std::conj(filtered_rx0[n]);
-        ++samples_used;
-    }
-
-    CorrPhaseResult result;
-    if (std::abs(cross_sum) < 1e-6) {
-        return {0.0, 0.0, 0};
-    }
-
-    result.dphi_rad = std::arg(cross_sum);
-    result.score = std::abs(cross_sum) / samples_used;
-    result.samples_used = samples_used;
-    return result;
-}
-
 // Function to make phase physically valid
 double make_phase_physically_valid(double dphi, double lambda, double antenna_spacing_m) {
     double max_phase = 2.0 * M_PI * antenna_spacing_m / lambda;
@@ -411,6 +340,131 @@ double make_phase_physically_valid(double dphi, double lambda, double antenna_sp
     }
 
     return best;
+}
+struct CrossSpectrumResult {
+    double dphi_rad;
+    double score;
+    int samples_used;
+};
+
+std::vector<float> design_lowpass_fir(double cutoff_hz, double sample_rate_hz, int taps) {
+    std::vector<float> h(taps);
+    int mid = taps / 2;
+    double fc = cutoff_hz / sample_rate_hz;
+
+    double sum = 0.0;
+    for (int n = 0; n < taps; ++n) {
+        int k = n - mid;
+
+        double sinc;
+        if (k == 0) {
+            sinc = 2.0 * fc;
+        } else {
+            sinc = std::sin(2.0 * M_PI * fc * k) / (M_PI * k);
+        }
+
+        double window = 0.54 - 0.46 * std::cos(2.0 * M_PI * n / (taps - 1));
+        h[n] = static_cast<float>(sinc * window);
+        sum += h[n];
+    }
+
+    for (auto& v : h) {
+        v = static_cast<float>(v / sum);
+    }
+
+    return h;
+}
+
+std::vector<std::complex<float>> mix_to_baseband(
+    const std::vector<std::complex<float>>& x,
+    double freq_offset_hz,
+    double sample_rate_hz
+) {
+    std::vector<std::complex<float>> y(x.size());
+
+    for (size_t n = 0; n < x.size(); ++n) {
+        double phase = -2.0 * M_PI * freq_offset_hz * static_cast<double>(n) / sample_rate_hz;
+        y[n] = x[n] * std::exp(std::complex<float>(0.0f, static_cast<float>(phase)));
+    }
+
+    return y;
+}
+
+std::vector<std::complex<float>> apply_fir(
+    const std::vector<std::complex<float>>& x,
+    const std::vector<float>& h
+) {
+    std::vector<std::complex<float>> y(x.size(), std::complex<float>(0.0f, 0.0f));
+    int taps = static_cast<int>(h.size());
+    int half = taps / 2;
+
+    for (size_t n = 0; n < x.size(); ++n) {
+        std::complex<float> acc(0.0f, 0.0f);
+
+        for (int k = 0; k < taps; ++k) {
+            int idx = static_cast<int>(n) + k - half;
+            if (idx >= 0 && idx < static_cast<int>(x.size())) {
+                acc += h[k] * x[idx];
+            }
+        }
+
+        y[n] = acc;
+    }
+
+    return y;
+}
+
+std::vector<std::complex<float>> decimate_signal(
+    const std::vector<std::complex<float>>& x,
+    int decimation
+) {
+    std::vector<std::complex<float>> y;
+    y.reserve((x.size() + decimation - 1) / decimation);
+
+    for (size_t n = 0; n < x.size(); n += decimation) {
+        y.push_back(x[n]);
+    }
+
+    return y;
+}
+
+CrossSpectrumResult compute_cross_spectrum_phase(
+    const std::vector<std::complex<float>>& rx0_time,
+    const std::vector<std::complex<float>>& rx1_time,
+    double station_freq_hz,
+    double rf_center_hz,
+    double sample_rate_hz
+) {
+    double freq_offset_hz = station_freq_hz - rf_center_hz;
+
+    auto bb0 = mix_to_baseband(rx0_time, freq_offset_hz, sample_rate_hz);
+    auto bb1 = mix_to_baseband(rx1_time, freq_offset_hz, sample_rate_hz);
+
+    auto fir = design_lowpass_fir(FIR_CUTOFF_HZ, sample_rate_hz, FIR_TAPS);
+
+    auto f0_full = apply_fir(bb0, fir);
+    auto f1_full = apply_fir(bb1, fir);
+
+    auto f0 = decimate_signal(f0_full, CORR_DECIMATION);
+    auto f1 = decimate_signal(f1_full, CORR_DECIMATION);
+
+    size_t n_used = std::min(f0.size(), f1.size());
+    std::complex<double> cross_sum(0.0, 0.0);
+
+    for (size_t n = 0; n < n_used; ++n) {
+        cross_sum += static_cast<std::complex<double>>(f1[n]) *
+                     std::conj(static_cast<std::complex<double>>(f0[n]));
+    }
+
+    if (n_used == 0 || std::abs(cross_sum) < 1e-12) {
+        return {0.0, 0.0, 0};
+    }
+
+    return {
+        std::arg(cross_sum),
+        std::abs(cross_sum) / static_cast<double>(n_used),
+        static_cast<int>(n_used)
+    };
 }
 
 // Main processing function
@@ -429,6 +483,10 @@ void process_window(const std::vector<std::complex<float>>& rx0,
     // Copy rx0/rx1 to FFT buffers
     std::vector<std::complex<float>> fft_rx0 = rx0;
     std::vector<std::complex<float>> fft_rx1 = rx1;
+
+    // Preserve time-domain copies before FFT
+    std::vector<std::complex<float>> rx0_time = rx0;
+    std::vector<std::complex<float>> rx1_time = rx1;
 
     // Perform FFT
     fft_inplace(fft_rx0);
@@ -465,16 +523,9 @@ void process_window(const std::vector<std::complex<float>>& rx0,
         double mag_rx0 = band.bins_used > 0 ? band.mag_rx0_sum / band.bins_used : 0.0;
         double mag_rx1 = band.bins_used > 0 ? band.mag_rx1_sum / band.bins_used : 0.0;
 
-        CorrPhaseResult corr = compute_filtered_cross_phase(
-            rx0,
-            rx1,
-            snapped_freq_hz,
-            rf_center_hz,
-            sample_rate_hz
-        );
-
-        double dphi_raw_rad = wrap_to_pi(corr.dphi_rad);
-        double score = corr.score;
+        double dphi_raw_rad = wrap_to_pi(band.dphi_rad);
+        double score = band.score;
+        int corr_samples_used = 0;
 
         double phi0 = std::atan2(fft_rx0[bin].imag(), fft_rx0[bin].real());
         double phi1 = std::atan2(fft_rx1[bin].imag(), fft_rx1[bin].real());
@@ -551,7 +602,7 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                                dphi_raw_rad, dphi_calibrated_rad, theta_calibrated_deg,
                                score, station_id, callsign, station_name, city, hd_radio,
                                has_repeaters_or_boosters, use_for_aoa, trusted_for_aoa,
-                               metadata_found, exclude_reason, source_match, band.bins_used, corr.samples_used};
+                               metadata_found, exclude_reason, source_match, band.bins_used, corr_samples_used};
 
         if (!grouped_candidates.count(snapped_freq_hz) ||
             grouped_candidates[snapped_freq_hz].score < candidate.score) {
@@ -608,7 +659,35 @@ void process_window(const std::vector<std::complex<float>>& rx0,
     if (sorted_candidates.size() > top_n_stations) {
         sorted_candidates.resize(top_n_stations);
     }
+    
 
+    int corr_count = 0;
+    for (auto& candidate : sorted_candidates) {
+        if (corr_count >= CORR_MAX_STATIONS_PER_WINDOW) break;
+
+        if (candidate.metadata_found && candidate.trusted_for_aoa) {
+            CrossSpectrumResult xs = compute_cross_spectrum_phase(
+                rx0_time,
+                rx1_time,
+                candidate.station_freq_hz,
+                rf_center_hz,
+                sample_rate_hz
+            );
+
+            if (xs.samples_used > 0 && xs.score > 1e-5) {
+                candidate.corr_samples_used = xs.samples_used;
+                if (corr_count == 0) {
+                    std::cout << "XSPEC DEBUG station_id=" << candidate.station_id
+                            << " samples_used=" << xs.samples_used
+                            << " xspec_score=" << xs.score
+                            << " dphi_xspec_deg=" << xs.dphi_rad * 180.0 / M_PI
+                            << "\n";
+                }
+
+                corr_count++;
+            }
+        }
+    }
     // Write to CSV
     int station_rank = 1;
     for (const auto& candidate : sorted_candidates) {
@@ -640,7 +719,9 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                  << (candidate.dphi_calibrated_rad * 180.0 / M_PI) << ","
                  << candidate.theta_calibrated_deg << ","
                  << (std::isnan(candidate.theta_calibrated_deg) ? "YES" : "NO") << ","
-                 << candidate.source_match << "\n";
+                 << candidate.source_match << ","
+                 << candidate.bins_used << ","
+                 << candidate.corr_samples_used << "\n";
     }
 }
 
@@ -726,7 +807,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    csv_file << "window_index,time_sec,station_rank,station_id,bin,freq_offset_hz,station_freq_hz,station_freq_mhz,snapped_freq_mhz,callsign,station_name,city,hd_radio,has_repeaters_or_boosters,use_for_aoa,trusted_for_aoa,exclude_reason,metadata_found,score,mag_rx0,mag_rx1,dphi_raw_rad,dphi_raw_deg,calibration_bias_rad,dphi_calibrated_rad,dphi_calibrated_deg,theta_calibrated_deg,needs_calibration,source_match\n";
+    csv_file << "window_index,time_sec,station_rank,station_id,bin,freq_offset_hz,station_freq_hz,station_freq_mhz,snapped_freq_mhz,callsign,station_name,city,hd_radio,has_repeaters_or_boosters,use_for_aoa,trusted_for_aoa,exclude_reason,metadata_found,score,mag_rx0,mag_rx1,dphi_raw_rad,dphi_raw_deg,calibration_bias_rad,dphi_calibrated_rad,dphi_calibrated_deg,theta_calibrated_deg,needs_calibration,source_match,bins_used,corr_samples_used\n";
 
     // PASS 2: process windows with calibrated bias and write CSV.
     int window_index = 0;
