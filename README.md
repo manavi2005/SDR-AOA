@@ -10,7 +10,13 @@ ie497_hls_sdr_aoa/
 ├── build/               # Build directory for compiled binaries
 ├── data/                # Directory for input/output data files
 │   ├── chicago_fm_station_metadata.csv  # Metadata for FM stations
-│   └── capture02.sink                   # Example SDR IQ data file
+│   ├── fmq.kml                          # Station/geographic metadata source file
+│   ├── capture02.sink                   # Example SDR IQ data file
+│   ├── sample.sink                      # Current two-channel raw IQ file used by MATLAB pipeline
+│   └── shortcapture_100mHz.iq           # Short single-channel RTL-SDR capture
+├── hls/                 # HLS/FPGA-oriented source area
+├── matlab/              # MATLAB debugging and validation scripts
+│   └── aoa_matlab_pipeline.m            # Raw IQ -> station isolation -> chunk correlation -> AoA
 ├── output/              # Directory for generated outputs
 │   ├── multistation_aoa_calibrated.csv  # AoA results with metadata
 │   └── plots/                           # Generated plots
@@ -42,6 +48,13 @@ ie497_hls_sdr_aoa/
 4. **RTL-SDR Integration**:
    - Captures real RF IQ data using RTL-SDR.
    - Processes IQ data to detect the strongest frequency component.
+
+5. **MATLAB Raw IQ Debug Pipeline**:
+   - Loads the raw two-channel GNU Radio `.sink` capture directly.
+   - Splits RX0/RX1 interleaved IQ samples.
+   - Isolates one station using frequency shifting and lowpass filtering.
+   - Uses chunk-wise correlation instead of a single global peak so unstable/noisy chunks can be rejected.
+   - Converts the stable mean phase difference into an AoA estimate.
 
 ## Steps to Set Up and Run the Project
 
@@ -253,6 +266,220 @@ cd ../scripts
 python plot_multistation_aoa.py
 ```
 
+
+## MATLAB Raw IQ AoA Debug Pipeline
+
+A MATLAB validation path was added under `matlab/aoa_matlab_pipeline.m`. This script is separate from the C++ multi-station pipeline and is meant to directly inspect the raw SDR capture before too much processing changes the signal.
+
+The C++ pipeline already performs station detection, metadata matching, phase extraction, calibration, and multi-station AoA estimation. However, the MATLAB script was added as a debugging/validation path because it is easier to visually inspect the raw IQ data, FFTs, filtered station signal, correlation strength, and phase stability in MATLAB.
+
+The main reasoning is:
+
+- AoA depends on the phase relationship between RX0 and RX1.
+- If the raw IQ is processed too aggressively before phase extraction, the phase relationship can become less trustworthy.
+- Looking at the raw two-channel IQ directly helps verify whether the signal is actually present and whether both receive channels see the same station.
+- A single strongest correlation value can be misleading if only one chunk is clean or if noise dominates a section of the capture.
+- Chunk-wise correlation gives a better view of phase stability over time.
+- Filtering out low-score chunks avoids using weak/noisy regions in the AoA estimate.
+
+### Input File Used
+
+The current MATLAB script reads:
+
+```matlab
+iq_file = 'data/sample.sink';
+```
+
+The file is treated as raw two-channel interleaved float32 IQ data in this format:
+
+```text
+rx0_I, rx0_Q, rx1_I, rx1_Q, rx0_I, rx0_Q, rx1_I, rx1_Q, ...
+```
+
+This is why the parser separates the data as:
+
+```matlab
+rx0 = raw(1:4:end) + 1j * raw(2:4:end);
+rx1 = raw(3:4:end) + 1j * raw(4:4:end);
+```
+
+### Current MATLAB Configuration
+
+```matlab
+center_freq_hz = 95.5e6;
+sample_rate_hz = 5e6;
+antenna_spacing_m = 32.75 * 0.0254;
+f0_norm = 0.05;
+bw_norm = 0.005;
+chunk_len = 65536;
+score_threshold = 8;
+```
+
+Meaning:
+
+- `center_freq_hz = 95.5e6`: SDR center frequency is 95.5 MHz.
+- `sample_rate_hz = 5e6`: capture sample rate is 5 MSPS.
+- `antenna_spacing_m = 32.75 * 0.0254`: antenna spacing converted from inches to meters, approximately 0.8318 m.
+- `f0_norm = 0.05`: normalized station offset selected from the spectrum/waterfall-style inspection.
+- `bw_norm = 0.005`: lowpass bandwidth used after shifting the selected station to baseband.
+- `chunk_len = 65536`: number of samples per correlation chunk.
+- `score_threshold = 8`: minimum correlation score required for a chunk to be trusted.
+
+### MATLAB Pipeline Steps
+
+1. **Load raw IQ**
+   - Opens `data/sample.sink` as binary float32 data.
+   - Prints the number of float values loaded.
+
+2. **Parse RX0/RX1**
+   - Splits the interleaved capture into two complex streams.
+   - RX0 and RX1 are trimmed to the same length.
+
+3. **Raw FFT check**
+   - Computes an FFT for RX0 and RX1.
+   - Plots both spectra to verify that both channels contain comparable station content.
+
+4. **Station isolation**
+   - Multiplies both channels by a complex exponential to shift the selected station offset to baseband.
+   - Applies a lowpass filter to isolate that station.
+
+5. **Filtered FFT check**
+   - Plots the filtered RX0 and RX1 spectra.
+   - Confirms whether the selected station was actually isolated.
+
+6. **Chunk-wise correlation**
+   - Splits the filtered signal into chunks.
+   - For each chunk, computes:
+
+```matlab
+c = sum(x0 .* conj(x1));
+phases(k) = angle(c);
+scores(k) = abs(c);
+```
+
+   - `angle(c)` gives the phase difference between RX0 and RX1 for that chunk.
+   - `abs(c)` gives the strength/reliability of the correlation for that chunk.
+
+7. **Good chunk filtering**
+   - Keeps only chunks where:
+
+```matlab
+good_idx = scores > score_threshold;
+```
+
+   - This prevents low-quality chunks from affecting the final phase estimate.
+
+8. **Circular mean phase**
+   - Uses a circular mean instead of a normal arithmetic mean:
+
+```matlab
+mean_phase = angle(mean(exp(1j * good_phases)));
+```
+
+   - This matters because phase wraps around at `-pi` and `pi`.
+
+9. **Phase to AoA conversion**
+   - Converts the mean phase into an angle using:
+
+```text
+theta = asin((lambda * mean_phase) / (2 * pi * antenna_spacing_m))
+```
+
+   - If the asin input is outside `[-1, 1]`, the script warns that the result is physically invalid without calibration or phase wrapping.
+
+### MATLAB Plots Generated
+
+The MATLAB script generates the following debug plots:
+
+- **Raw RX0 vs RX1 FFT**: verifies the original spectrum in both channels.
+- **Filtered RX0 vs RX1**: verifies that the selected station was isolated.
+- **Chunk-wise Correlation Strength**: shows which chunks are strong enough to trust.
+- **Chunk-wise Phase**: shows the phase estimate per chunk.
+- **Filtered Phase: Good Chunks Only**: shows only the phase values that passed the correlation threshold.
+
+### Current MATLAB Run Summary
+
+The current run loaded the raw `.sink` file successfully and produced a usable AoA estimate from the good chunks:
+
+```text
+Loaded 52428800 float32 values
+RX0 samples: 13107200
+RX1 samples: 13107200
+Good chunks: 19 / 200
+Mean phase: -0.494842 rad
+Std phase: 0.021488 rad
+asin input value: -0.297413
+Estimated AoA: -17.3023 degrees
+```
+
+Expanded summary:
+
+```text
+Center freq: 95.500 MHz
+Sample rate: 5.000 MHz
+Antenna spacing: 0.8318 m
+Station offset f0_norm: 0.0500 cycles/sample
+Mean phase: -0.494842 rad
+Std phase: 0.021488 rad
+AoA theta: -17.3023 deg
+```
+
+### Interpretation of the MATLAB Result
+
+The result is meaningful because the script found 19 strong chunks out of 200 total chunks. Those 19 chunks produced a very tight phase distribution with a standard deviation of approximately `0.0215 rad`, which means the trusted chunks were internally stable.
+
+The estimated AoA from this isolated station was approximately:
+
+```text
+-17.3 degrees
+```
+
+This should be interpreted as a raw phase-based estimate from the current capture and selected station offset. It is useful for validation/debugging, but final direction accuracy still depends on calibration, antenna geometry, multipath, station identity, and whether the selected signal is actually the intended FM/HD station.
+
+### Why Chunk Correlation Is Better Than One Global Correlation
+
+Using one global correlation over the full capture can hide problems because the final value mixes clean signal regions, weak regions, silence/noise, and possible interference. Chunking makes the quality visible.
+
+With chunking:
+
+- Strong chunks can be selected.
+- Weak chunks can be rejected.
+- Phase stability can be checked visually.
+- Bad sections of the capture do not dominate the final estimate.
+- The standard deviation of good phases gives a sanity check for reliability.
+
+This is why the MATLAB path uses `scores > score_threshold` before computing the final mean phase.
+
+### Relationship to the C++ Pipeline
+
+The MATLAB pipeline does not replace the C++ implementation. It validates the raw signal behavior and helps debug whether the two-channel SDR capture contains enough clean phase information for AoA.
+
+The C++ pipeline is still the main multi-station path:
+
+- It detects multiple candidate stations.
+- It associates them with station metadata.
+- It computes phase/AoA over time.
+- It applies calibration and filtering.
+- It exports metadata-enriched results to CSV.
+
+The MATLAB script is mainly a simpler single-station raw-IQ inspection path.
+
+### How to Run the MATLAB Pipeline
+
+From the project root, run:
+
+```matlab
+matlab/aoa_matlab_pipeline.m
+```
+
+or open the file in MATLAB and press **Run**.
+
+Make sure the IQ file path inside the script points to the correct file:
+
+```matlab
+iq_file = 'data/sample.sink';
+```
+
 ## End-to-End Pipeline
 
 The multi-station AoA estimation pipeline processes SDR IQ data through the following steps:
@@ -298,23 +525,6 @@ Note: The value `100` is a tuning parameter used for detection/windowing behavio
 - Metadata gaps (missing stations) can lead to unmatched frequencies
 
 These limitations reflect real-world RF environments and motivate filtering and calibration steps.
-
-## Future Improvements
-
-- Integrate FCC or official datasets for more complete station metadata
-- Improve multi-station tracking stability across time windows
-- Add spatial visualization (map-based AoA plotting)
-- Extend to real-time streaming AoA (instead of offline `.sink` files)
-- Deploy HLS kernel on FPGA for real-time acceleration
-
-## Technical Highlights
-
-- Multi-source metadata fusion (RadioLineup + WorldRadioMap)
-- Frequency-domain station separation using FFT
-- Phase-based direction estimation using dual-channel SDR
-- Calibration-aware AoA correction
-- Signal-quality-based filtering pipeline
-- Modular C++ design compatible with HLS (FPGA acceleration)
 
 ## Example Output
 
