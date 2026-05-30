@@ -20,15 +20,38 @@ add_executable(aoa_demo
 
 target_include_directories(aoa_demo PRIVATE src hls)
 
-# HLS testbench
-add_executable(aoa_tb
-    hls/tb_aoa.cpp
-    hls/aoa_top.cpp
-    src/fft.cpp
-    src/math_utils.cpp
+# HLS testbench.
+# This target includes aoa_top.h, which pulls in Xilinx Vitis/Vivado HLS headers
+# (ap_axi_sdata.h, hls_stream.h). Those ship only with a Xilinx toolchain install,
+# so build aoa_tb only when those headers are found and skip it otherwise. This
+# keeps `cmake --build .` working for the CPU pipeline on machines without Vitis.
+file(GLOB _xilinx_hls_candidates
+    /opt/Xilinx/Vitis_HLS/*/include
+    /tools/Xilinx/Vitis_HLS/*/include
+    /opt/Xilinx/Vivado/*/include
+)
+find_path(XILINX_HLS_INCLUDE_DIR
+    NAMES ap_axi_sdata.h
+    PATHS
+        $ENV{XILINX_HLS}/include
+        $ENV{XILINX_VITIS}/include
+        $ENV{XILINX_VIVADO}/include
+        ${_xilinx_hls_candidates}
 )
 
-target_include_directories(aoa_tb PRIVATE hls src)
+if(XILINX_HLS_INCLUDE_DIR)
+    message(STATUS "Xilinx HLS headers found (${XILINX_HLS_INCLUDE_DIR}); building aoa_tb")
+    add_executable(aoa_tb
+        hls/tb_aoa.cpp
+        hls/aoa_top.cpp
+        src/fft.cpp
+        src/math_utils.cpp
+    )
+    target_include_directories(aoa_tb PRIVATE hls src ${XILINX_HLS_INCLUDE_DIR})
+else()
+    message(STATUS "Xilinx HLS headers (ap_axi_sdata.h) not found; skipping aoa_tb HLS testbench. "
+                   "CPU targets still build. HLS synthesis runs via hls/run_hls.tcl in Vitis HLS.")
+endif()
 
 # Add live_fft_demo executable
 add_executable(live_fft_demo

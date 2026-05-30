@@ -21,7 +21,8 @@ ie497_hls_sdr_aoa/
 │   ├── multistation_aoa_calibrated.csv  # AoA results with metadata
 │   └── plots/                           # Generated plots
 ├── scripts/             # Scripts for data processing and visualization
-│   ├── build_chicago_stations.py        # Metadata scraping and merging
+│   ├── fetch_fcc_fm.py                  # FCC FM Query import (GPS/ERP/HAAT) — primary metadata source
+│   ├── build_chicago_stations.py        # Legacy metadata scraping and merging
 │   └── plot_multistation_aoa.py         # AoA plotting script
 ├── src/                 # Source code for the project
 │   ├── analyze_multistation_aoa.cpp    # Multi-station AoA analysis
@@ -71,6 +72,8 @@ cd build
 cmake ..
 cmake --build .
 ```
+
+> The CPU pipeline builds with no extra dependencies. The HLS testbench target (`aoa_tb`) additionally needs Xilinx Vitis/Vivado HLS headers (`ap_axi_sdata.h`, `hls_stream.h`), which ship only with a Xilinx toolchain install. CMake automatically detects whether those headers are present and **skips `aoa_tb` when they are not** (e.g. on macOS), so the rest of the build still succeeds. HLS synthesis is run separately via `hls/run_hls.tcl` in Vitis HLS. To force-build the testbench, point CMake at the headers with `-DXILINX_HLS_INCLUDE_DIR=/path/to/Vitis_HLS/include` (or set `$XILINX_HLS`).
 
 ### 3. Capture IQ Data with RTL-SDR
 Run the following command on your VM to capture IQ data:
@@ -197,11 +200,51 @@ This relationship enables conversion from phase delay to physical direction.
 
 ## Metadata Sources
 
-The project integrates real-world FM station metadata to enhance AoA analysis. Metadata is scraped and merged from the following sources:
-- **RadioLineup**: Primary source for station frequencies and callsigns.
-- **WorldRadioMap**: Provides additional station details.
+The project integrates real-world FM station metadata to enhance AoA analysis. Metadata now comes from the authoritative FCC database, with the legacy web-scrape kept as a fallback:
+- **FCC FM Query** (primary): Authoritative licensed-station records including transmitter GPS, ERP, HAAT, station class, and license status.
+- **RadioLineup** (legacy): Scraped source for station frequencies and callsigns.
+- **WorldRadioMap** (legacy): Scraped source for additional station details.
 
-### Metadata Processing
+### FCC FM Database Import (Primary Source)
+- **Script**: `fetch_fcc_fm.py`
+- **Why**: The legacy scrapers leave `hd_radio` and `has_repeaters_or_boosters` as `UNKNOWN` and carry no transmitter coordinates, even though the C++ trust gate depends on those fields. The FCC FM Query is the authoritative source and also provides the transmitter GPS needed to compute a true bearing to each station.
+- **Data Source**: FCC FM Query pipe-delimited text output (`list=4`), the current authoritative source now that CDBS is frozen.
+  ```
+  https://transition.fcc.gov/fcc-bin/fmq?state=IL&serv=FM&freq=0.0&fre2=107.9&list=4
+  ```
+- **Functionality**:
+  - Downloads the FM Query text output per state (default: IL; add `IN,WI` for the full metro).
+  - Parses callsign, frequency, transmitter GPS (DMS → decimal), ERP, HAAT, station class, and license status.
+  - Filters to stations within a radius (default 75 mi) of a reference point (default: downtown Chicago) using a haversine distance.
+  - Keeps the closest licensed station per 0.1 MHz channel, since the nearest co-channel transmitter dominates what the SDR receives.
+  - Writes `data/chicago_fm_station_metadata.csv` (backing up any existing file to `.csv.bak`). The first nine columns match the schema the C++ loader already reads; GPS/ERP/HAAT columns are appended after, so the existing pipeline is unaffected.
+
+#### Usage
+```bash
+cd scripts
+python fetch_fcc_fm.py --states IL,IN,WI --radius-miles 75
+```
+
+#### Parameters
+- `--states`: comma-separated state codes to query (default: `IL`). Add `IN,WI` to include nearby out-of-state transmitters that a Chicago receiver still hears.
+- `--service`: FCC service code (default: `FM` = full power; `FL` = LPFM, `FX` = translator, `FB` = booster).
+- `--radius-miles`: keep stations within this distance of the reference point (default: `75`).
+- `--ref-lat` / `--ref-lon`: reference latitude/longitude for the distance and bearing (default: downtown Chicago). Set these to the receiver location to make `bearing_from_ref_deg` the true transmitter bearing.
+- `--output`: output CSV path (default: `data/chicago_fm_station_metadata.csv`).
+- `--raw-file`: parse a locally saved FM Query text file instead of fetching over the network (useful behind restrictive networks).
+
+#### Extended Metadata Columns
+The existing nine columns are preserved. The following are appended:
+- `lat`, `lon`: transmitter latitude/longitude in decimal degrees.
+- `erp_kw`: effective radiated power in kW.
+- `haat_m`: height above average terrain in meters.
+- `fcc_class`: FCC station class (A, B1, B, C3 … C0).
+- `fcc_status`: license status (LIC / CP / APP).
+- `distance_mi`: great-circle distance from the reference point.
+- `bearing_from_ref_deg`: bearing from the reference point to the transmitter.
+- `facility_id`, `licensee`: FCC facility ID and licensee name.
+
+### Legacy Metadata Processing
 - **Script**: `build_chicago_stations.py`
 - **Functionality**:
   - Scrapes station data from RadioLineup and WorldRadioMap.
@@ -213,6 +256,7 @@ The project integrates real-world FM station metadata to enhance AoA analysis. M
 - **Station Identification**: Matches detected frequencies to real stations.
 - **Filtering**: Ensures only valid stations are used for AoA.
 - **Visualization**: Enables station-aware plots with meaningful labels.
+- **Ground Truth**: Transmitter GPS enables a true bearing to each station for validating and calibrating the AoA estimate.
 
 ## Commands Used
 1. **Capture IQ Data**:
@@ -255,15 +299,26 @@ The project integrates real-world FM station metadata to enhance AoA analysis. M
 
 ## Quick Start
 
+Start from the project directory (`ie497_hls_sdr_aoa`). After the build step you stay
+in `build/`, and every command below runs from there using `../` paths — no jumping
+between directories.
+
 ```bash
+# Build
 mkdir -p build && cd build
 cmake ..
 cmake --build .
 
+# (you are now in build/; the commands below are relative to build/)
+
+# 1. Fetch station metadata from the FCC (writes ../data/chicago_fm_station_metadata.csv)
+python ../scripts/fetch_fcc_fm.py --states IL,IN,WI --radius-miles 75
+
+# 2. Run the multi-station AoA pipeline (reads ../data, writes ../output)
 ../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.5 100 10
 
-cd ../scripts
-python plot_multistation_aoa.py
+# 3. Generate plots
+python ../scripts/plot_multistation_aoa.py
 ```
 
 
@@ -517,6 +572,23 @@ cd build
 
 Note: The value `100` is a tuning parameter used for detection/windowing behavior and does not directly represent the FFT length (which is larger internally).
 
+### Generate Plots
+
+After the pipeline writes `output/multistation_aoa_calibrated.csv`, render the time-series plots and summary:
+
+```bash
+cd scripts
+python plot_multistation_aoa.py
+```
+
+This reads the calibrated CSV and writes PNGs to `output/plots/` (AoA, phase difference, magnitude, frequency, and high-confidence AoA over time) plus a text summary `output/plots/aoa_summary.txt`. It also prints a console summary of the trusted and high-confidence stations.
+
+> Plotting needs `numpy`, `pandas`, and `matplotlib`. Run it with a Python that has them installed. If your active environment (for example the GNU Radio conda env) is missing them, install them into it first:
+> ```bash
+> python -m pip install pandas matplotlib pillow
+> ```
+> Use `python -m pip` so the packages install into the same interpreter that runs the script. NumPy is pulled in automatically as a dependency. `pillow` is listed explicitly because some environments (e.g. a GNU Radio env that already ships a partial matplotlib) can be missing it, which surfaces as `ModuleNotFoundError: No module named 'PIL'`. If pip reports a package as *already satisfied* but the import still fails, a `PYTHONPATH` entry in your shell profile is exposing another Python's `site-packages` to pip; clear it for the install: `PYTHONPATH= python -m pip install pandas matplotlib pillow`. Afterwards `python ../scripts/plot_multistation_aoa.py` works directly. (If you instead use a separate virtual environment whose NumPy is shadowed by a `PYTHONPATH` entry in your shell profile, clear it for the run: `PYTHONPATH= /path/to/venv/bin/python plot_multistation_aoa.py`.)
+
 ## System Limitations
 
 - AoA accuracy depends heavily on signal strength and SNR
@@ -533,9 +605,21 @@ The pipeline produces:
 - Calibrated phase differences
 - Signal strength metrics
 - Metadata-enriched station identification
+- Transmitter geometry (GPS, ERP, HAAT, class, expected bearing) per station
 
 Outputs are saved in:
 output/multistation_aoa_calibrated.csv
+
+### Transmitter Geometry Columns
+
+When the metadata CSV is sourced from `fetch_fcc_fm.py`, each result row also carries the transmitter geometry pulled from the matched FCC record:
+- `tx_lat`, `tx_lon`: transmitter latitude/longitude in decimal degrees.
+- `erp_kw`, `haat_m`, `fcc_class`: effective radiated power, height above average terrain, and FCC station class.
+- `expected_bearing_deg`: bearing from the reference point (set via `fetch_fcc_fm.py --ref-lat/--ref-lon`) to the transmitter.
+
+### Bearing Validation (Planned)
+
+`expected_bearing_deg` is the ground-truth direction to each station. With the metadata reference point set to the receiver array's GPS location, the measured `theta_calibrated_deg` can be compared directly against `expected_bearing_deg`. Several stations at known bearings can then be used to solve for the array orientation and phase bias jointly, replacing the single mean-phase calibration. This step requires the recorded receiver location and antenna baseline orientation for the capture.
 
 ## Key Observations
 

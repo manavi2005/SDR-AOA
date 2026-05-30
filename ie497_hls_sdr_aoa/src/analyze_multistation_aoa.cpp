@@ -159,6 +159,16 @@ struct Candidate {
     std::string source_match;
     int bins_used; // Add bins_used as the last field
     int corr_samples_used; // Add to Candidate struct
+
+    // FCC transmitter geometry (from station metadata). expected_bearing_deg is
+    // the tx bearing from the reference point used by fetch_fcc_fm.py; set that
+    // reference to the receiver location to compare against theta_calibrated_deg.
+    double tx_lat;
+    double tx_lon;
+    double erp_kw;
+    double haat_m;
+    std::string fcc_class;
+    double expected_bearing_deg;
 };
 
 // Function to snap to the nearest FM channel
@@ -186,6 +196,17 @@ struct StationMetadata {
     std::string exclude_reason;
     std::string use_for_aoa;
     std::string source_url;
+    // Appended FCC FM Query columns (fetch_fcc_fm.py). Absent in legacy CSVs.
+    double lat = NAN;
+    double lon = NAN;
+    double erp_kw = NAN;
+    double haat_m = NAN;
+    std::string fcc_class;
+    std::string fcc_status;
+    double distance_mi = NAN;
+    double bearing_from_ref_deg = NAN;  // tx bearing from the reference point in fetch_fcc_fm.py
+    std::string facility_id;
+    std::string licensee;
 };
 
 static std::string trim_copy(const std::string& s) {
@@ -205,6 +226,16 @@ static std::string upper_copy(std::string s) {
 static bool is_yes(const std::string& s) {
     std::string v = upper_copy(trim_copy(s));
     return v == "YES" || v == "TRUE" || v == "1";
+}
+
+static double parse_double_or(const std::string& s, double fallback) {
+    std::string v = trim_copy(s);
+    if (v.empty()) return fallback;
+    try {
+        return std::stod(v);
+    } catch (...) {
+        return fallback;
+    }
 }
 
 static std::vector<std::string> parse_csv_line(const std::string& line) {
@@ -243,6 +274,15 @@ static std::string csv_escape(const std::string& s) {
     return out;
 }
 
+// Format a lat/lon to 6 decimals (~0.1 m) without disturbing the stream's
+// default precision used for the other columns. Emits "nan" when unset.
+static std::string fmt_coord(double v) {
+    if (std::isnan(v)) return "nan";
+    std::ostringstream o;
+    o << std::fixed << std::setprecision(6) << v;
+    return o.str();
+}
+
 // Load station metadata from CSV file
 std::map<double, StationMetadata> load_station_metadata(const std::string& filepath) {
     std::map<double, StationMetadata> metadata_map;
@@ -275,6 +315,18 @@ std::map<double, StationMetadata> load_station_metadata(const std::string& filep
         metadata.exclude_reason = fields[6];
         metadata.use_for_aoa = fields[7].empty() ? "NO" : upper_copy(fields[7]);
         metadata.source_url = fields[8];
+
+        // Appended FCC columns (fetch_fcc_fm.py). Tolerate legacy 9-column CSVs.
+        if (fields.size() > 9)  metadata.lat = parse_double_or(fields[9], NAN);
+        if (fields.size() > 10) metadata.lon = parse_double_or(fields[10], NAN);
+        if (fields.size() > 11) metadata.erp_kw = parse_double_or(fields[11], NAN);
+        if (fields.size() > 12) metadata.haat_m = parse_double_or(fields[12], NAN);
+        if (fields.size() > 13) metadata.fcc_class = fields[13];
+        if (fields.size() > 14) metadata.fcc_status = fields[14];
+        if (fields.size() > 15) metadata.distance_mi = parse_double_or(fields[15], NAN);
+        if (fields.size() > 16) metadata.bearing_from_ref_deg = parse_double_or(fields[16], NAN);
+        if (fields.size() > 17) metadata.facility_id = fields[17];
+        if (fields.size() > 18) metadata.licensee = fields[18];
 
         double snapped_freq = std::round(metadata.freq_mhz * 10.0) / 10.0;
         metadata_map[snapped_freq] = metadata;
@@ -582,6 +634,10 @@ void process_window(const std::vector<std::complex<float>>& rx0,
         std::string use_for_aoa = "NO";
         bool metadata_found = false;
 
+        double tx_lat = NAN, tx_lon = NAN, erp_kw = NAN, haat_m = NAN;
+        double expected_bearing_deg = NAN;
+        std::string fcc_class = "";
+
         auto metadata_it = station_metadata.find(snapped_freq_mhz);
         if (metadata_it != station_metadata.end()) {
             const auto& metadata = metadata_it->second;
@@ -593,6 +649,12 @@ void process_window(const std::vector<std::complex<float>>& rx0,
             has_repeaters_or_boosters = metadata.has_repeaters_or_boosters.empty() ? "UNKNOWN" : metadata.has_repeaters_or_boosters;
             exclude_reason = metadata.exclude_reason;
             use_for_aoa = metadata.use_for_aoa.empty() ? "NO" : metadata.use_for_aoa;
+            tx_lat = metadata.lat;
+            tx_lon = metadata.lon;
+            erp_kw = metadata.erp_kw;
+            haat_m = metadata.haat_m;
+            fcc_class = metadata.fcc_class;
+            expected_bearing_deg = metadata.bearing_from_ref_deg;
             metadata_found = true;
         }
 
@@ -608,7 +670,8 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                                dphi_raw_rad, dphi_calibrated_rad, theta_calibrated_deg,
                                score, station_id, callsign, station_name, city, hd_radio,
                                has_repeaters_or_boosters, use_for_aoa, trusted_for_aoa,
-                               metadata_found, exclude_reason, source_match, band.bins_used, corr_samples_used};
+                               metadata_found, exclude_reason, source_match, band.bins_used, corr_samples_used,
+                               tx_lat, tx_lon, erp_kw, haat_m, fcc_class, expected_bearing_deg};
 
         if (!grouped_candidates.count(snapped_freq_hz) ||
             grouped_candidates[snapped_freq_hz].score < candidate.score) {
@@ -720,7 +783,7 @@ void process_window(const std::vector<std::complex<float>>& rx0,
 
             if (xs.samples_used > XSPEC_MIN_SAMPLES && xs.score > XSPEC_MIN_SCORE && std::abs(xs.dphi_rad) < 2.5) {
 
-                double xs_dphi_raw = std::atan2(std::sin(xs_dphi_raw), std::cos(xs_dphi_raw));
+                double xs_dphi_raw = std::atan2(std::sin(xs.dphi_rad), std::cos(xs.dphi_rad));
                 if (std::abs(xs_dphi_raw) > XSPEC_MAX_ABS_PHASE_RAD) {
                     continue;
                 }
@@ -826,7 +889,13 @@ void process_window(const std::vector<std::complex<float>>& rx0,
                  << (std::isnan(candidate.theta_calibrated_deg) ? "YES" : "NO") << ","
                  << candidate.source_match << ","
                  << candidate.bins_used << ","
-                 << candidate.corr_samples_used << "\n";
+                 << candidate.corr_samples_used << ","
+                 << fmt_coord(candidate.tx_lat) << ","
+                 << fmt_coord(candidate.tx_lon) << ","
+                 << candidate.erp_kw << ","
+                 << candidate.haat_m << ","
+                 << csv_escape(candidate.fcc_class) << ","
+                 << candidate.expected_bearing_deg << "\n";
     }
 }
 
@@ -912,7 +981,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    csv_file << "window_index,time_sec,station_rank,station_id,bin,freq_offset_hz,station_freq_hz,station_freq_mhz,snapped_freq_mhz,callsign,station_name,city,hd_radio,has_repeaters_or_boosters,use_for_aoa,trusted_for_aoa,exclude_reason,metadata_found,score,mag_rx0,mag_rx1,dphi_raw_rad,dphi_raw_deg,calibration_bias_rad,dphi_calibrated_rad,dphi_calibrated_deg,theta_calibrated_deg,needs_calibration,source_match,bins_used,corr_samples_used\n";
+    csv_file << "window_index,time_sec,station_rank,station_id,bin,freq_offset_hz,station_freq_hz,station_freq_mhz,snapped_freq_mhz,callsign,station_name,city,hd_radio,has_repeaters_or_boosters,use_for_aoa,trusted_for_aoa,exclude_reason,metadata_found,score,mag_rx0,mag_rx1,dphi_raw_rad,dphi_raw_deg,calibration_bias_rad,dphi_calibrated_rad,dphi_calibrated_deg,theta_calibrated_deg,needs_calibration,source_match,bins_used,corr_samples_used,tx_lat,tx_lon,erp_kw,haat_m,fcc_class,expected_bearing_deg\n";
 
     // PASS 2: process windows with calibrated bias and write CSV.
     int window_index = 0;
