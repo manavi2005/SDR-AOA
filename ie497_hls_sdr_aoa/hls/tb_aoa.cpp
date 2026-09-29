@@ -6,6 +6,9 @@
 #include <iostream>
 #include <cstdlib>
 #include <cassert>
+#include <cstring>
+#include <ap_axi_sdata.h>
+#include <hls_stream.h>
 
 // Minimal signal generator (matches src/signal_gen)
 void generate_two_channel_tone(
@@ -104,6 +107,22 @@ GoldenResult run_golden(
     return {k_peak, dphi, theta};
 }
 
+static axis_cfloat_t pack_axis(float re, float im, bool is_last) {
+    unsigned int re_u, im_u;
+    std::memcpy(&re_u, &re, sizeof(float));
+    std::memcpy(&im_u, &im, sizeof(float));
+    axis_cfloat_t w;
+    w.data.range(31, 0)  = re_u;
+    w.data.range(63, 32) = im_u;
+    w.keep = -1;
+    w.strb = -1;
+    w.last = is_last ? 1 : 0;
+    w.user = 0;
+    w.id   = 0;
+    w.dest = 0;
+    return w;
+}
+
 int main() {
     const int N = 1024;
     const int k0 = 100;
@@ -121,18 +140,17 @@ int main() {
               << ", dphi=" << golden.dphi
               << ", theta=" << golden.theta << "\n";
 
-    // Convert std::complex<float> to cfloat
-    cfloat ch1_hls[1024], ch2_hls[1024];
-    for (int i = 0; i < 1024; ++i) {
-        ch1_hls[i].re = ch1[i].real();
-        ch1_hls[i].im = ch1[i].imag();
-        ch2_hls[i].re = ch2[i].real();
-        ch2_hls[i].im = ch2[i].imag();
-    }
+    hls::stream<axis_cfloat_t> ch1_stream;
+	hls::stream<axis_cfloat_t> ch2_stream;
+	for (int i = 0; i < 1024; ++i) {
+		bool last = (i == 1023);
+		ch1_stream.write(pack_axis(ch1[i].real(), ch1[i].imag(), last));
+		ch2_stream.write(pack_axis(ch2[i].real(), ch2[i].imag(), last));
+	}
 
     int k_peak;
     float dphi, theta;
-    aoa_top(ch1_hls, ch2_hls, &k_peak, &dphi, &theta, f_carrier, d);
+    aoa_top(ch1_stream, ch2_stream, &k_peak, &dphi, &theta, f_carrier, d);
     std::cout << "HLS: k_peak=" << k_peak
               << ", dphi=" << dphi
               << ", theta=" << theta << "\n";

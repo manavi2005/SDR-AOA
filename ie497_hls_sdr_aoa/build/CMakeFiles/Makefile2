@@ -64,7 +64,6 @@ CMAKE_BINARY_DIR = /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build
 
 # The main recursive "all" target.
 all: CMakeFiles/aoa_demo.dir/all
-all: CMakeFiles/aoa_tb.dir/all
 all: CMakeFiles/live_fft_demo.dir/all
 all: CMakeFiles/iq_fft_demo.dir/all
 all: CMakeFiles/inspect_gr_sink.dir/all
@@ -75,7 +74,6 @@ all: CMakeFiles/analyze_multistation_aoa.dir/all
 
 # The main recursive "codegen" target.
 codegen: CMakeFiles/aoa_demo.dir/codegen
-codegen: CMakeFiles/aoa_tb.dir/codegen
 codegen: CMakeFiles/live_fft_demo.dir/codegen
 codegen: CMakeFiles/iq_fft_demo.dir/codegen
 codegen: CMakeFiles/inspect_gr_sink.dir/codegen
@@ -90,7 +88,6 @@ preinstall:
 
 # The main recursive "clean" target.
 clean: CMakeFiles/aoa_demo.dir/clean
-clean: CMakeFiles/aoa_tb.dir/clean
 clean: CMakeFiles/live_fft_demo.dir/clean
 clean: CMakeFiles/iq_fft_demo.dir/clean
 clean: CMakeFiles/inspect_gr_sink.dir/clean
@@ -132,45 +129,13 @@ CMakeFiles/aoa_demo.dir/clean:
 .PHONY : CMakeFiles/aoa_demo.dir/clean
 
 #=============================================================================
-# Target rules for target CMakeFiles/aoa_tb.dir
-
-# All Build rule for target.
-CMakeFiles/aoa_tb.dir/all:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/depend
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=19,20,21,22,23 "Built target aoa_tb"
-.PHONY : CMakeFiles/aoa_tb.dir/all
-
-# Build rule for subdir invocation for target.
-CMakeFiles/aoa_tb.dir/rule: cmake_check_build_system
-	$(CMAKE_COMMAND) -E cmake_progress_start /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles 5
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 CMakeFiles/aoa_tb.dir/all
-	$(CMAKE_COMMAND) -E cmake_progress_start /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles 0
-.PHONY : CMakeFiles/aoa_tb.dir/rule
-
-# Convenience name for target.
-aoa_tb: CMakeFiles/aoa_tb.dir/rule
-.PHONY : aoa_tb
-
-# codegen rule for target.
-CMakeFiles/aoa_tb.dir/codegen:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=19,20,21,22,23 "Finished codegen for target aoa_tb"
-.PHONY : CMakeFiles/aoa_tb.dir/codegen
-
-# clean rule for target.
-CMakeFiles/aoa_tb.dir/clean:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/clean
-.PHONY : CMakeFiles/aoa_tb.dir/clean
-
-#=============================================================================
 # Target rules for target CMakeFiles/live_fft_demo.dir
 
 # All Build rule for target.
 CMakeFiles/live_fft_demo.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=32,33,34,35,36 "Built target live_fft_demo"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=27,28,29,30,31 "Built target live_fft_demo"
 .PHONY : CMakeFiles/live_fft_demo.dir/all
 
 # Build rule for subdir invocation for target.
@@ -187,7 +152,7 @@ live_fft_demo: CMakeFiles/live_fft_demo.dir/rule
 # codegen rule for target.
 CMakeFiles/live_fft_demo.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=32,33,34,35,36 "Finished codegen for target live_fft_demo"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=27,28,29,30,31 "Finished codegen for target live_fft_demo"
 .PHONY : CMakeFiles/live_fft_demo.dir/codegen
 
 # clean rule for target.
@@ -202,7 +167,7 @@ CMakeFiles/live_fft_demo.dir/clean:
 CMakeFiles/iq_fft_demo.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=27,28,29,30,31 "Built target iq_fft_demo"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=22,23,24,25,26 "Built target iq_fft_demo"
 .PHONY : CMakeFiles/iq_fft_demo.dir/all
 
 # Build rule for subdir invocation for target.
@@ -219,7 +184,7 @@ iq_fft_demo: CMakeFiles/iq_fft_demo.dir/rule
 # codegen rule for target.
 CMakeFiles/iq_fft_demo.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=27,28,29,30,31 "Finished codegen for target iq_fft_demo"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=22,23,24,25,26 "Finished codegen for target iq_fft_demo"
 .PHONY : CMakeFiles/iq_fft_demo.dir/codegen
 
 # clean rule for target.
@@ -234,7 +199,7 @@ CMakeFiles/iq_fft_demo.dir/clean:
 CMakeFiles/inspect_gr_sink.dir/all:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inspect_gr_sink.dir/build.make CMakeFiles/inspect_gr_sink.dir/depend
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inspect_gr_sink.dir/build.make CMakeFiles/inspect_gr_sink.dir/build
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=24,25,26 "Built target inspect_gr_sink"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=19,20,21 "Built target inspect_gr_sink"
 .PHONY : CMakeFiles/inspect_gr_sink.dir/all
 
 # Build rule for subdir invocation for target.
@@ -251,7 +216,7 @@ inspect_gr_sink: CMakeFiles/inspect_gr_sink.dir/rule
 # codegen rule for target.
 CMakeFiles/inspect_gr_sink.dir/codegen:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/inspect_gr_sink.dir/build.make CMakeFiles/inspect_gr_sink.dir/codegen
-	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=24,25,26 "Finished codegen for target inspect_gr_sink"
+	@$(CMAKE_COMMAND) -E cmake_echo_color "--switch=$(COLOR)" --progress-dir=/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles --progress-num=19,20,21 "Finished codegen for target inspect_gr_sink"
 .PHONY : CMakeFiles/inspect_gr_sink.dir/codegen
 
 # clean rule for target.

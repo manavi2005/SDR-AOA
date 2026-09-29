@@ -20,10 +20,13 @@ ie497_hls_sdr_aoa/
 ├── output/              # Directory for generated outputs
 │   ├── multistation_aoa_calibrated.csv  # AoA results with metadata
 │   └── plots/                           # Generated plots
-├── scripts/             # Scripts for data processing and visualization
-│   ├── fetch_fcc_fm.py                  # FCC FM Query import (GPS/ERP/HAAT) — primary metadata source
+├── scripts/             # Scripts for data processing, validation, and positioning
+│   ├── fetch_fcc_fm.py                  # FCC FM Query import (GPS/ERP/HAAT); ERP-weighted station selection
 │   ├── build_chicago_stations.py        # Legacy metadata scraping and merging
-│   └── plot_multistation_aoa.py         # AoA plotting script
+│   ├── plot_multistation_aoa.py         # AoA plotting script
+│   ├── simulate_aoa.py                  # Ground-truth AoA validation, error/aliasing sweep, MUSIC
+│   ├── navigate_without_gps.py          # Bearing resection, ambiguity resolver, self-calibration
+│   └── multipath_probe.py               # Per-subband multipath diagnosis
 ├── src/                 # Source code for the project
 │   ├── analyze_multistation_aoa.cpp    # Multi-station AoA analysis
 │   ├── fft.cpp/.h                      # FFT implementation
@@ -216,7 +219,7 @@ The project integrates real-world FM station metadata to enhance AoA analysis. M
   - Downloads the FM Query text output per state (default: IL; add `IN,WI` for the full metro).
   - Parses callsign, frequency, transmitter GPS (DMS → decimal), ERP, HAAT, station class, and license status.
   - Filters to stations within a radius (default 75 mi) of a reference point (default: downtown Chicago) using a haversine distance.
-  - Keeps the closest licensed station per 0.1 MHz channel, since the nearest co-channel transmitter dominates what the SDR receives.
+  - Selects, per 0.1 MHz channel, the transmitter with the highest predicted received power (ERP combined with a log-distance path-loss model and an antenna-height term), because the receiver hears the strongest co-channel signal rather than merely the nearest. Channels whose two strongest candidates fall within a small margin are flagged `use_for_aoa=NO` as co-channel-ambiguous. The legacy nearest-transmitter behavior remains available via `--select closest`.
   - Writes `data/chicago_fm_station_metadata.csv` (backing up any existing file to `.csv.bak`). The first nine columns match the schema the C++ loader already reads; GPS/ERP/HAAT columns are appended after, so the existing pipeline is unaffected.
 
 #### Usage
@@ -232,6 +235,9 @@ python fetch_fcc_fm.py --states IL,IN,WI --radius-miles 75
 - `--ref-lat` / `--ref-lon`: reference latitude/longitude for the distance and bearing (default: downtown Chicago). Set these to the receiver location to make `bearing_from_ref_deg` the true transmitter bearing.
 - `--output`: output CSV path (default: `data/chicago_fm_station_metadata.csv`).
 - `--raw-file`: parse a locally saved FM Query text file instead of fetching over the network (useful behind restrictive networks).
+- `--select`: per-channel selection strategy — `strongest` (default; the ERP/distance/HAAT received-power model, matching what the receiver actually hears) or `closest` (the legacy nearest-transmitter behavior).
+- `--path-loss-n`: path-loss exponent for the received-power model (`2` = free space, approximately `2.8` for a typical VHF metro; default `2.8`).
+- `--ambiguity-db`: if the strongest and runner-up co-channel candidates fall within this many decibels, the channel is flagged `use_for_aoa=NO` (default `3.0`).
 
 #### Extended Metadata Columns
 The existing nine columns are preserved. The following are appended:
@@ -315,7 +321,7 @@ cmake --build .
 python ../scripts/fetch_fcc_fm.py --states IL,IN,WI --radius-miles 75
 
 # 2. Run the multi-station AoA pipeline (reads ../data, writes ../output)
-../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.5 100 10
+../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.8318 100 10
 
 # 3. Generate plots
 python ../scripts/plot_multistation_aoa.py
@@ -560,13 +566,13 @@ The multi-station AoA estimation pipeline processes SDR IQ data through the foll
 
 ```bash
 cd build
-../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.5 100 10
+../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.8318 100 10
 ```
 
 ### Parameters
 - **Sample Rate**: `15000000` (15 MSPS)
 - **Center Frequency**: `95500000` (95.5 MHz)
-- **Detection Threshold**: `0.5` (minimum peak magnitude)
+- **Antenna Spacing**: `0.8318` (meters; the 32.75-inch array baseline)
 - **Window Limit**: `100` (windows processed from the capture)
 - **Number of Stations Tracked**: `10`
 
@@ -588,6 +594,59 @@ This reads the calibrated CSV and writes PNGs to `output/plots/` (AoA, phase dif
 > python -m pip install pandas matplotlib pillow
 > ```
 > Use `python -m pip` so the packages install into the same interpreter that runs the script. NumPy is pulled in automatically as a dependency. `pillow` is listed explicitly because some environments (e.g. a GNU Radio env that already ships a partial matplotlib) can be missing it, which surfaces as `ModuleNotFoundError: No module named 'PIL'`. If pip reports a package as *already satisfied* but the import still fails, a `PYTHONPATH` entry in your shell profile is exposing another Python's `site-packages` to pip; clear it for the install: `PYTHONPATH= python -m pip install pandas matplotlib pillow`. Afterwards `python ../scripts/plot_multistation_aoa.py` works directly. (If you instead use a separate virtual environment whose NumPy is shadowed by a `PYTHONPATH` entry in your shell profile, clear it for the run: `PYTHONPATH= /path/to/venv/bin/python plot_multistation_aoa.py`.)
+
+## Validation and GPS-Free Positioning Toolkit
+
+The core pipeline estimates an angle of arrival for each detected station. The tools in this section are built on top of that output to (1) verify the estimator against ground truth, (2) characterize its error, and (3) invert bearings into a receiver position — the project's objective of position estimation without GPS. Each tool is self-contained, depends only on NumPy (with Matplotlib for optional plots), and does not modify the C++ pipeline. Several can be exercised entirely from synthetic data, which decouples algorithm development from the availability of recorded hardware captures.
+
+### AoA Simulation and Validation — `scripts/simulate_aoa.py`
+
+Generates ground-truth test signals and validates the estimator. It provides three modes.
+
+**`emit-iq`** writes a synthetic two-channel IQ file in the exact interleaved `complex64` layout that `analyze_multistation_aoa` reads (`rx0[0], rx1[0], rx0[1], rx1[1], …`), with one or more tones placed at chosen FM channels, each carrying a chosen true angle of arrival, plus optional additive noise and a per-channel calibration offset. Running the C++ estimator on the generated file therefore tests the entire chain against a known answer.
+
+```bash
+python scripts/simulate_aoa.py --rf-center 98e6 emit-iq --stations "99.1:0,103.5:25" --windows 20 --out data/sim_aoa.iq
+```
+
+**`sweep`** runs a NumPy replica of the estimator over ranges of angle and signal-to-noise ratio, reports the RMS error, and demonstrates spatial aliasing when the antenna spacing exceeds one half wavelength.
+
+```bash
+python scripts/simulate_aoa.py sweep
+```
+
+**`music`** implements an N-element MUSIC direction-of-arrival estimator alongside a conventional beamformer for comparison. On a two-element array it matches the phase-difference method, because an N-element array resolves at most N−1 sources; its advantage in separating closely spaced sources appears only as elements are added.
+
+```bash
+python scripts/simulate_aoa.py music --n-elements 4 --sources "18,24"
+```
+
+### GPS-Free Positioning — `scripts/navigate_without_gps.py`
+
+Converts bearings to known transmitters into a receiver position, and provides the supporting geodesy and calibration tools. It exposes four subcommands.
+
+- **`validate`** — a synthetic ground-truth test of the position fix: it places a receiver, computes exact bearings to real transmitters, adds bearing noise, solves, and reports the position error and the geometric quality (GDOP).
+- **`fix`** — runs on a real `analyze_multistation_aoa` output CSV: it aggregates each trusted station's angle over time, recovers a receiver position from the transmitter bearings, and reports how well the measured angles agree with a single geometry.
+- **`resolve`** — a synthetic validation of the two-element left/right ambiguity resolver, which selects the correct one of each station's two candidate bearings using the known transmitter geometry.
+- **`selfcal`** — solves jointly for the receiver location and array orientation that best explain the measured angles, with an optional `--ransac` pass that rejects outlier stations and reports the largest self-consistent subset.
+
+```bash
+python scripts/navigate_without_gps.py validate
+python scripts/navigate_without_gps.py fix --csv output/multistation_aoa_calibrated.csv
+python scripts/navigate_without_gps.py selfcal --csv output/multistation_aoa_calibrated.csv --ransac
+```
+
+The underlying model relates a station's true bearing β, the array baseline azimuth α, and the measured broadside angle θ by `sin θ = cos(β − α)`. Converting a measured angle to a compass bearing therefore requires the array orientation, which `selfcal` estimates from the data and which is otherwise fixed by aligning the baseline to a known direction.
+
+### Multipath Diagnosis — `scripts/multipath_probe.py`
+
+Reads the raw two-channel capture directly and measures how the inter-antenna phase varies across each station's occupied bandwidth. A clean direct-path signal produces an essentially constant angle across the band; frequency-selective variation that remains coherent across analysis windows indicates multipath or an analog channel-response mismatch. The per-station band spread serves as a physically motivated reliability metric for selecting stations.
+
+```bash
+python scripts/multipath_probe.py --iq data/capture02.sink --from-csv output/multistation_aoa_calibrated.csv --windows 300
+```
+
+> These tools require a Python environment with NumPy (and Matplotlib for the optional plots). See the environment note under **Generate Plots** if imports fail. The `fix`, `selfcal`, and `multipath_probe` tools expect a metadata-enriched CSV produced by the current `analyze_multistation_aoa` build (the appended transmitter-geometry columns).
 
 ## System Limitations
 
@@ -617,9 +676,11 @@ When the metadata CSV is sourced from `fetch_fcc_fm.py`, each result row also ca
 - `erp_kw`, `haat_m`, `fcc_class`: effective radiated power, height above average terrain, and FCC station class.
 - `expected_bearing_deg`: bearing from the reference point (set via `fetch_fcc_fm.py --ref-lat/--ref-lon`) to the transmitter.
 
-### Bearing Validation (Planned)
+### Bearing Validation and Positioning
 
 `expected_bearing_deg` is the ground-truth direction to each station. With the metadata reference point set to the receiver array's GPS location, the measured `theta_calibrated_deg` can be compared directly against `expected_bearing_deg`. Several stations at known bearings can then be used to solve for the array orientation and phase bias jointly, replacing the single mean-phase calibration. This step requires the recorded receiver location and antenna baseline orientation for the capture.
+
+The tooling for this comparison, for the joint orientation solve, and for inverting the bearings into a receiver position is provided in the **Validation and GPS-Free Positioning Toolkit** section (`navigate_without_gps.py`). It can be exercised now against synthetic ground truth and against recorded captures; supplying the recorded receiver location and antenna baseline orientation turns the result into a final receiver position.
 
 ## Key Observations
 

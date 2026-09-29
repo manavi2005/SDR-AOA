@@ -130,19 +130,6 @@ aoa_demo/fast:
 .PHONY : aoa_demo/fast
 
 #=============================================================================
-# Target rules for targets named aoa_tb
-
-# Build rule for target.
-aoa_tb: cmake_check_build_system
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/Makefile2 aoa_tb
-.PHONY : aoa_tb
-
-# fast build rule for target.
-aoa_tb/fast:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/build
-.PHONY : aoa_tb/fast
-
-#=============================================================================
 # Target rules for targets named live_fft_demo
 
 # Build rule for target.
@@ -219,54 +206,6 @@ analyze_multistation_aoa: cmake_check_build_system
 analyze_multistation_aoa/fast:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/analyze_multistation_aoa.dir/build.make CMakeFiles/analyze_multistation_aoa.dir/build
 .PHONY : analyze_multistation_aoa/fast
-
-hls/aoa_top.o: hls/aoa_top.cpp.o
-.PHONY : hls/aoa_top.o
-
-# target to build an object file
-hls/aoa_top.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/hls/aoa_top.cpp.o
-.PHONY : hls/aoa_top.cpp.o
-
-hls/aoa_top.i: hls/aoa_top.cpp.i
-.PHONY : hls/aoa_top.i
-
-# target to preprocess a source file
-hls/aoa_top.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/hls/aoa_top.cpp.i
-.PHONY : hls/aoa_top.cpp.i
-
-hls/aoa_top.s: hls/aoa_top.cpp.s
-.PHONY : hls/aoa_top.s
-
-# target to generate assembly for a file
-hls/aoa_top.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/hls/aoa_top.cpp.s
-.PHONY : hls/aoa_top.cpp.s
-
-hls/tb_aoa.o: hls/tb_aoa.cpp.o
-.PHONY : hls/tb_aoa.o
-
-# target to build an object file
-hls/tb_aoa.cpp.o:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/hls/tb_aoa.cpp.o
-.PHONY : hls/tb_aoa.cpp.o
-
-hls/tb_aoa.i: hls/tb_aoa.cpp.i
-.PHONY : hls/tb_aoa.i
-
-# target to preprocess a source file
-hls/tb_aoa.cpp.i:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/hls/tb_aoa.cpp.i
-.PHONY : hls/tb_aoa.cpp.i
-
-hls/tb_aoa.s: hls/tb_aoa.cpp.s
-.PHONY : hls/tb_aoa.s
-
-# target to generate assembly for a file
-hls/tb_aoa.cpp.s:
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/hls/tb_aoa.cpp.s
-.PHONY : hls/tb_aoa.cpp.s
 
 src/analyze_gr_sink_fft.o: src/analyze_gr_sink_fft.cpp.o
 .PHONY : src/analyze_gr_sink_fft.o
@@ -346,7 +285,6 @@ src/fft.o: src/fft.cpp.o
 # target to build an object file
 src/fft.cpp.o:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_demo.dir/build.make CMakeFiles/aoa_demo.dir/src/fft.cpp.o
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/src/fft.cpp.o
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/src/fft.cpp.o
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/src/fft.cpp.o
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/analyze_gr_sink_fft.dir/build.make CMakeFiles/analyze_gr_sink_fft.dir/src/fft.cpp.o
@@ -360,7 +298,6 @@ src/fft.i: src/fft.cpp.i
 # target to preprocess a source file
 src/fft.cpp.i:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_demo.dir/build.make CMakeFiles/aoa_demo.dir/src/fft.cpp.i
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/src/fft.cpp.i
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/src/fft.cpp.i
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/src/fft.cpp.i
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/analyze_gr_sink_fft.dir/build.make CMakeFiles/analyze_gr_sink_fft.dir/src/fft.cpp.i
@@ -374,7 +311,6 @@ src/fft.s: src/fft.cpp.s
 # target to generate assembly for a file
 src/fft.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_demo.dir/build.make CMakeFiles/aoa_demo.dir/src/fft.cpp.s
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/src/fft.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/src/fft.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/src/fft.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/analyze_gr_sink_fft.dir/build.make CMakeFiles/analyze_gr_sink_fft.dir/src/fft.cpp.s
@@ -589,7 +525,6 @@ src/math_utils.o: src/math_utils.cpp.o
 # target to build an object file
 src/math_utils.cpp.o:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_demo.dir/build.make CMakeFiles/aoa_demo.dir/src/math_utils.cpp.o
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/src/math_utils.cpp.o
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/src/math_utils.cpp.o
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/src/math_utils.cpp.o
 .PHONY : src/math_utils.cpp.o
@@ -600,7 +535,6 @@ src/math_utils.i: src/math_utils.cpp.i
 # target to preprocess a source file
 src/math_utils.cpp.i:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_demo.dir/build.make CMakeFiles/aoa_demo.dir/src/math_utils.cpp.i
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/src/math_utils.cpp.i
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/src/math_utils.cpp.i
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/src/math_utils.cpp.i
 .PHONY : src/math_utils.cpp.i
@@ -611,7 +545,6 @@ src/math_utils.s: src/math_utils.cpp.s
 # target to generate assembly for a file
 src/math_utils.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_demo.dir/build.make CMakeFiles/aoa_demo.dir/src/math_utils.cpp.s
-	$(MAKE) $(MAKESILENT) -f CMakeFiles/aoa_tb.dir/build.make CMakeFiles/aoa_tb.dir/src/math_utils.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/live_fft_demo.dir/build.make CMakeFiles/live_fft_demo.dir/src/math_utils.cpp.s
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/iq_fft_demo.dir/build.make CMakeFiles/iq_fft_demo.dir/src/math_utils.cpp.s
 .PHONY : src/math_utils.cpp.s
@@ -652,16 +585,9 @@ help:
 	@echo "... analyze_gr_sink_phase"
 	@echo "... analyze_multistation_aoa"
 	@echo "... aoa_demo"
-	@echo "... aoa_tb"
 	@echo "... inspect_gr_sink"
 	@echo "... iq_fft_demo"
 	@echo "... live_fft_demo"
-	@echo "... hls/aoa_top.o"
-	@echo "... hls/aoa_top.i"
-	@echo "... hls/aoa_top.s"
-	@echo "... hls/tb_aoa.o"
-	@echo "... hls/tb_aoa.i"
-	@echo "... hls/tb_aoa.s"
 	@echo "... src/analyze_gr_sink_fft.o"
 	@echo "... src/analyze_gr_sink_fft.i"
 	@echo "... src/analyze_gr_sink_fft.s"

@@ -1,3 +1,9 @@
 # Ignore data files
 /ie497_hls_sdr_aoa/data/capture02.sink
 /ie497_hls_sdr_aoa/data/sample.sink
+
+# Session/scratch artifacts (synthetic IQ, real-data run copy, python caches)
+*.iq
+__pycache__/
+*.pyc
+/ie497_hls_sdr_aoa/output/real_nav_run.csv

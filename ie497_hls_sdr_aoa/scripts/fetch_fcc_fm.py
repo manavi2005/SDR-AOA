@@ -254,15 +254,38 @@ def parse_row(line, source_url, ref_lat, ref_lon):
     }
 
 
-def better(candidate, existing):
-    """Prefer higher license status, then the closer transmitter."""
-    if candidate["_status_rank"] != existing["_status_rank"]:
-        return candidate["_status_rank"] > existing["_status_rank"]
-    return candidate["_distance"] < existing["_distance"]
+def received_power_dbrel(erp_kw, distance_mi, haat_m, path_loss_n):
+    """Relative predicted received power (dB) at the reference point, for RANKING which
+    co-channel transmitter the receiver most likely heard.
+
+    The SDR receives the STRONGEST signal on each channel, which depends on ERP, distance
+    and antenna height (HAAT) -- not distance alone. This is the physical basis for
+    choosing which transmitter a channel's signal (and thus its AoA) belongs to. Model:
+        P(dB) = 10*log10(ERP_kW) - 10*n*log10(dist_km) + 5*log10(HAAT/100)
+    a log-distance path-loss law (n ~ 2 free space, ~2.8 typical VHF metro) plus a mild
+    height bonus. It is a ranking proxy, NOT calibrated field strength -- absolute values
+    are meaningless, only differences between co-channel candidates matter.
+    """
+    erp = erp_kw if (erp_kw and erp_kw > 0) else 1e-3
+    dist_km = max(0.5, distance_mi * 1.60934)
+    score = 10.0 * math.log10(erp) - 10.0 * path_loss_n * math.log10(dist_km)
+    if haat_m and haat_m > 0:
+        score += 5.0 * math.log10(max(haat_m, 1.0) / 100.0)
+    return score
 
 
-def collect_stations(states, service, radius_miles, ref_lat, ref_lon, raw_file=None):
-    best_by_freq = {}
+def _select_key(station, select_mode):
+    """Sort key (higher = preferred): license status first, then the selection metric."""
+    if select_mode == "strongest":
+        return (station["_status_rank"], station["_rx_power"])
+    return (station["_status_rank"], -station["_distance"])
+
+
+def collect_stations(states, service, radius_miles, ref_lat, ref_lon,
+                     select_mode="strongest", path_loss_n=2.8, ambiguity_db=3.0,
+                     raw_file=None):
+    from collections import defaultdict
+    candidates = defaultdict(list)
     seen = 0
     kept_in_radius = 0
 
@@ -280,15 +303,55 @@ def collect_stations(states, service, radius_miles, ref_lat, ref_lon, raw_file=N
             if station["_distance"] > radius_miles:
                 continue
             kept_in_radius += 1
-            key = station["freq_mhz"]
-            if key not in best_by_freq or better(station, best_by_freq[key]):
-                best_by_freq[key] = station
+            station["_rx_power"] = received_power_dbrel(
+                station["erp_kw"], station["distance_mi"], station["haat_m"], path_loss_n)
+            candidates[station["freq_mhz"]].append(station)
+
+    result = []
+    changed = 0          # channels where ERP-weighting picks a different tx than closest
+    ambiguous = 0
+    report = []
+    for freq in sorted(candidates):
+        cands = candidates[freq]
+        winner = max(cands, key=lambda s: _select_key(s, select_mode))
+        # Would naive closest-distance (within the top license status) pick differently?
+        top_status = max(s["_status_rank"] for s in cands)
+        closest = min((s for s in cands if s["_status_rank"] == top_status),
+                      key=lambda s: s["_distance"])
+        if len(cands) > 1:
+            others = [s for s in cands if s is not winner]
+            runner = max(others, key=lambda s: _select_key(s, select_mode))
+            margin = winner["_rx_power"] - runner["_rx_power"]
+            differs = winner["callsign"] != closest["callsign"]
+            changed += differs
+            # Two comparable co-channel signals -> we cannot be sure which we received,
+            # so the AoA for this channel is untrustworthy. Flag it out.
+            if (select_mode == "strongest" and winner["_status_rank"] == runner["_status_rank"]
+                    and margin < ambiguity_db):
+                ambiguous += 1
+                winner["use_for_aoa"] = "NO"
+                winner["exclude_reason"] = (
+                    f"co-channel ambiguous: {runner['callsign']} within {margin:.1f} dB "
+                    f"(cannot confirm which transmitter was received)")
+            report.append((freq, winner, runner, margin, len(cands), differs))
+        result.append(winner)
 
     print(
         f"Parsed {seen} stations; {kept_in_radius} within {radius_miles:.0f} mi; "
-        f"{len(best_by_freq)} unique FM channels after closest-per-frequency dedup."
-    )
-    return [best_by_freq[k] for k in sorted(best_by_freq)]
+        f"{len(result)} unique FM channels after {select_mode}-per-frequency selection "
+        f"(path-loss n={path_loss_n}).")
+    if report:
+        print(f"Co-channel channels: {len(report)} had >1 candidate; ERP-weighting changed "
+              f"the attributed transmitter on {changed}; flagged {ambiguous} as ambiguous "
+              f"(<{ambiguity_db} dB margin).")
+        for freq, w, r, margin, ncand, differs in report:
+            tag = "  <-- CHANGED vs closest" if differs else ""
+            print(f"  {freq:>6.1f} MHz: {w['callsign']:<9} "
+                  f"(ERP {w['erp_kw']}kW, {w['distance_mi']:.0f}mi, {w['_rx_power']:+.1f}dB) "
+                  f"beats {r['callsign']:<9} "
+                  f"(ERP {r['erp_kw']}kW, {r['distance_mi']:.0f}mi, {r['_rx_power']:+.1f}dB) "
+                  f"by {margin:+.1f} dB{tag}")
+    return result
 
 
 def write_csv(stations, output_path):
@@ -327,6 +390,16 @@ def main():
                         help="reference longitude for distance/bearing (default: Chicago)")
     parser.add_argument("--output", type=Path, default=default_output,
                         help=f"output CSV path (default: {default_output})")
+    parser.add_argument("--select", choices=["strongest", "closest"], default="strongest",
+                        help="per-channel selection: 'strongest' = ERP/distance/HAAT "
+                             "received-power model (what the SDR actually hears; default); "
+                             "'closest' = legacy nearest-transmitter behavior")
+    parser.add_argument("--path-loss-n", type=float, default=2.8,
+                        help="path-loss exponent for the received-power model "
+                             "(2=free space, ~2.8 typical VHF metro; default 2.8)")
+    parser.add_argument("--ambiguity-db", type=float, default=3.0,
+                        help="if the strongest and runner-up co-channel stations are "
+                             "within this many dB, flag the channel use_for_aoa=NO")
     parser.add_argument("--raw-file", type=Path, default=None,
                         help="parse raw FM Query text (list=4) from a local file "
                              "instead of fetching over the network")
@@ -337,7 +410,8 @@ def main():
     try:
         stations = collect_stations(
             states, args.service, args.radius_miles, args.ref_lat, args.ref_lon,
-            raw_file=args.raw_file,
+            select_mode=args.select, path_loss_n=args.path_loss_n,
+            ambiguity_db=args.ambiguity_db, raw_file=args.raw_file,
         )
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
         print(f"Error: failed to reach the FCC FM Query: {exc}", file=sys.stderr)

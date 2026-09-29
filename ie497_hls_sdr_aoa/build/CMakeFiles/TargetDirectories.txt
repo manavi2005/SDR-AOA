@@ -1,5 +1,4 @@
 /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles/aoa_demo.dir
-/Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles/aoa_tb.dir
 /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles/live_fft_demo.dir
 /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles/iq_fft_demo.dir
 /Users/manavichaudhry/Desktop/ie497/ie497_hls_sdr_aoa/build/CMakeFiles/inspect_gr_sink.dir

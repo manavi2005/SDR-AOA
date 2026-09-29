@@ -49,7 +49,6 @@ set(CMAKE_MAKEFILE_PRODUCTS
 # Dependency information for all targets:
 set(CMAKE_DEPEND_INFO_FILES
   "CMakeFiles/aoa_demo.dir/DependInfo.cmake"
-  "CMakeFiles/aoa_tb.dir/DependInfo.cmake"
   "CMakeFiles/live_fft_demo.dir/DependInfo.cmake"
   "CMakeFiles/iq_fft_demo.dir/DependInfo.cmake"
   "CMakeFiles/inspect_gr_sink.dir/DependInfo.cmake"
