@@ -7,3 +7,7 @@
 __pycache__/
 *.pyc
 /ie497_hls_sdr_aoa/output/real_nav_run.csv
+
+# macOS cruft and CMake build artifacts (regenerable)
+.DS_Store
+/ie497_hls_sdr_aoa/build/
