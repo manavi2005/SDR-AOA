@@ -621,6 +621,12 @@ python scripts/simulate_aoa.py sweep
 python scripts/simulate_aoa.py music --n-elements 4 --sources "18,24"
 ```
 
+**`aperture`** models a synthetic aperture — one antenna stepped along a rail to N known positions, with a second antenna as a fixed phase reference — and shows how direction finding sharpens as positions are added (the beam narrows and closely spaced sources become resolvable). It quantifies the benefit of a movable baseline before that hardware exists, since a stationary scene plus a coherent reference lets the sequential measurements combine into one synthetic array.
+
+```bash
+python scripts/simulate_aoa.py aperture --positions 2,3,4,8,16 --sources "16,24"
+```
+
 ### GPS-Free Positioning — `scripts/navigate_without_gps.py`
 
 Converts bearings to known transmitters into a receiver position, and provides the supporting geodesy and calibration tools. It exposes four subcommands.
@@ -644,6 +650,14 @@ Reads the raw two-channel capture directly and measures how the inter-antenna ph
 
 ```bash
 python scripts/multipath_probe.py --iq data/capture02.sink --from-csv output/multistation_aoa_calibrated.csv --windows 300
+```
+
+### HD vs. Analog Coherence — `scripts/hd_vs_analog.py`
+
+Tests, on an existing capture, whether HD (IBOC) sidebands correlate more cleanly between the two antennas than the analog FM core, and whether the analog correlation quality depends on program content. The metric is the inter-channel magnitude-squared coherence (MSC, 0–1): it reports, per station, the coherence of the carrier, the analog modulation skirts, and the HD sidebands, separates genuine IBOC energy from adjacent-channel leakage (by the sideband-vs-host power sign and symmetry), and runs a time-blocked "content test" checking whether the analog skirt correlates worse when the program is quiet. Analog FM is content-dependent — a quiet or steadily repetitive program correlates poorly — whereas HD's wideband OFDM would correlate consistently, so HD would be the cleaner AoA source where it is genuinely present; on this capture, though, the apparent HD-band energy was adjacent-channel leakage, not verified IBOC, so "HD detected" is only a spectral-energy test here. Analog remains useful for transmitter-geometry coverage.
+
+```bash
+python scripts/hd_vs_analog.py --iq data/capture02.sink --from-csv output/multistation_aoa_calibrated.csv --windows 400
 ```
 
 > These tools require a Python environment with NumPy (and Matplotlib for the optional plots). See the environment note under **Generate Plots** if imports fail. The `fix`, `selfcal`, and `multipath_probe` tools expect a metadata-enriched CSV produced by the current `analyze_multistation_aoa` build (the appended transmitter-geometry columns).

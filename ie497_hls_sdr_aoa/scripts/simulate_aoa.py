@@ -40,6 +40,7 @@ CONVENTIONS (mirrored from the C++ so results are directly comparable)
 """
 
 import argparse
+import math
 import sys
 import numpy as np
 
@@ -238,6 +239,75 @@ def run_music(args):
             print("matplotlib not available; skipping --plot.", file=sys.stderr)
 
 
+def run_aperture(args):
+    """Synthetic-aperture (rail) study.
+
+    Models ONE antenna stepping along a rail to N known positions, with a second antenna
+    fixed as a phase reference. Because the scene is stationary and both channels share a
+    stable reference (the rubidium-locked 10 MHz), the sequential measurements combine
+    coherently into ONE synthetic array of N elements spaced by the rail step -- exactly
+    like having N physical antennas at once. This is the 'panorama from one camera' idea.
+
+    It shows the payoff we'd get from the rail before we have it: as the number of
+    positions (the aperture) grows, the beam narrows, so direction finding sharpens and
+    closely spaced transmitters that a 2-element array merges become resolvable.
+    """
+    lam = C / args.rf_center
+    d = args.step if args.step else 0.5 * lam
+    sources = [float(x) for x in args.sources.split(",")]
+    n_src = len(sources)
+    grid = np.arange(-90.0, 90.0 + 1e-9, 0.05)
+    positions = [int(x) for x in args.positions.split(",")]
+
+    print("Synthetic aperture: one antenna stepping by %.3f m per position, fixed reference."
+          % d)
+    print("rf=%.1f MHz  lambda=%.3f m (lambda/2=%.3f m)  true source(s)=%s deg  SNR=%.0f dB\n"
+          % (args.rf_center / 1e6, lam, lam / 2, sources, args.snr_db))
+    if d > lam / 2 + 1e-9:
+        print("  !! rail step %.3f m > lambda/2 (%.3f m) -> grating lobes (spatial aliasing);"
+              " keep the step <= lambda/2 or use non-uniform steps.\n" % (d, lam / 2))
+
+    print("%-10s %-12s %-11s %-24s %-9s %s"
+          % ("positions", "aperture(m)", "beamwidth", "MUSIC est(deg)", "RMSE", "resolved?"))
+    for N in positions:
+        rng = np.random.default_rng(args.seed)
+        X = make_array_snapshots(sources, N, d, lam, args.snapshots, args.snr_db, rng)
+        est = top_peaks(music_spectrum(X, n_src, N, d, lam, grid), grid, n_src)
+        aperture = (N - 1) * d
+        bw = math.degrees(0.89 * lam / aperture) if aperture > 0 else float("nan")
+        if len(est) == n_src:
+            rmse = math.sqrt(np.mean((np.array(sorted(est)) - np.array(sorted(sources))) ** 2))
+            rstr, resolved = "%.2f" % rmse, "yes"
+        else:
+            rstr, resolved = "-", "NO (merged)"
+        print("%-10d %-12.2f %-11s %-24s %-9s %s"
+              % (N, aperture, "%.1f deg" % bw, str([round(e, 2) for e in est]), rstr, resolved))
+
+    print("\nMore positions -> longer synthetic aperture -> narrower beam -> sharper bearings")
+    print("and the ability to separate closer transmitters, all from ONE moving antenna.")
+    print("Requires the stationary scene + coherent reference the rubidium clock provides.")
+
+    if args.plot:
+        try:
+            import matplotlib.pyplot as plt
+            plt.figure(figsize=(8, 4))
+            for N in positions:
+                rng = np.random.default_rng(args.seed)
+                X = make_array_snapshots(sources, N, d, lam, args.snapshots, args.snr_db, rng)
+                Pm = music_spectrum(X, n_src, N, d, lam, grid)
+                plt.plot(grid, 10 * np.log10(Pm + 1e-12), label="%d positions" % N)
+            for a in sources:
+                plt.axvline(a, color="k", ls=":", alpha=0.4)
+            plt.xlabel("AoA (deg)"); plt.ylabel("MUSIC pseudo-spectrum (dB)")
+            plt.title("Synthetic aperture: beam sharpens with positions (step=%.2f m)" % d)
+            plt.legend(); plt.grid(True, alpha=0.3)
+            plt.xlim(min(sources) - 40, max(sources) + 40)
+            plt.tight_layout(); plt.savefig("synthetic_aperture.png", dpi=120)
+            print("\nSaved synthetic_aperture.png")
+        except ImportError:
+            print("matplotlib not available; skipping --plot.", file=sys.stderr)
+
+
 # --------------------------------------------------------------------------- emit-iq
 def parse_stations(spec):
     """'97.1:15,93.1:-30' -> [(97.1e6, 15.0), (93.1e6, -30.0)] as (RF Hz, AoA deg)."""
@@ -416,6 +486,17 @@ def main():
     m.add_argument("--snr-db", type=float, default=20.0)
     m.add_argument("--plot", action="store_true")
 
+    a = sub.add_parser("aperture", help="synthetic-aperture (rail) study: resolution vs positions")
+    a.add_argument("--positions", default="2,3,4,8,16",
+                   help="comma list of rail-position counts to sweep (default 2,3,4,8,16)")
+    a.add_argument("--step", type=float, default=None,
+                   help="rail step between positions in m (default lambda/2 at rf-center)")
+    a.add_argument("--sources", default="16,24",
+                   help="true source AoAs in deg (default '16,24' = two 8 deg apart)")
+    a.add_argument("--snapshots", type=int, default=256)
+    a.add_argument("--snr-db", type=float, default=20.0)
+    a.add_argument("--plot", action="store_true")
+
     args = p.parse_args()
     if args.spacing is None:
         args.spacing = 0.5 * C / args.rf_center
@@ -426,6 +507,8 @@ def main():
         run_sweep(args)
     elif args.cmd == "music":
         run_music(args)
+    elif args.cmd == "aperture":
+        run_aperture(args)
 
 
 if __name__ == "__main__":
