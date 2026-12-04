@@ -18,7 +18,7 @@ to a true compass bearing needs the array's orientation in the world:
 
         bearing_to_source = wrap360( array_baseline_azimuth + theta )
 
-If you align the array due north (the professor's fallback), baseline_azimuth = 0 and
+If you align the array due north (a simple fallback), baseline_azimuth = 0 and
 bearing = theta directly. Precise antenna GPS gives the same thing by measurement.
 NOTE the 2-element front/back ambiguity: asin() cannot tell +theta from a source
 behind the array, so each raw bearing has a mirror twin — resolve it with a 3rd station

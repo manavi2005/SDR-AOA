@@ -263,8 +263,8 @@ def render_stability(tsec, DPHI, COH, cm, rf, meancoh, stable, stds, cm_std, dur
 # ---------- mode: plan figure (MEASURED within-capture + METHOD across-retune) ----------
 
 def run_plan(args, win):
-    """One figure framed on the prof's direction: (A) what we MEASURED from the single capture --
-    the offset is stable within one tune+gain; (B) the METHOD for the across-retune switch he wants,
+    """One summary figure: (A) what we MEASURED from the single capture --
+    the offset is stable within one tune+gain; (B) the METHOD for the across-retune switch,
     validated on synthetic ground truth, ready for the injected reference + multi-config captures."""
     D = collect_stability(args, win)
     DPHI, rf, tsec = D["DPHI"], D["rf"], D["tsec"]

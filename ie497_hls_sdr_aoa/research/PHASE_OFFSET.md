@@ -42,7 +42,7 @@ propagation + measurement noise**.
 An earlier draft tried to isolate the hardware as the "common-mode" (the drift shared across stations)
 and reported ~2.7°. **That interpretation was refuted by the verification below and is retracted.** The
 `dphi` on a signal is always hardware + propagation; a clean hardware-only number needs a known common
-reference (the advisor's injection). The honest statement is: *within one tune + gain the offset is
+reference (the planned reference injection). The honest statement is: *within one tune + gain the offset is
 stable to within a few degrees, with no jumps; hardware vs propagation is not separable yet.*
 
 ## Verification (adversarial — each check could falsify the claim)
@@ -66,9 +66,9 @@ Run against the real capture and against synthetic ground truth (`scratch: verif
 **Conclusion:** checks 3–5 refute "common-mode = hardware offset." Only the **per-carrier upper bound**
 (cleanest carrier ~2.4°, no jump) survives — and it is exactly what is reported above.
 
-## The across-retune method (the advisor's direction) — ready, validated on synthetic
+## The across-retune method (the planned calibration) — ready, validated on synthetic
 
-The advisor's plan: inject a reference signal into **both** channels to measure phase alignment and how
+The plan: inject a reference signal into **both** channels to measure phase alignment and how
 it switches across retunes/gain. The measurement is clean because a signal injected **identically** into
 both channels carries **only** the hardware offset on its inter-channel phase (no geometry):
 `offset = arg⟨X1·conj(X0)⟩` at the reference band, per configuration; the difference between configs is
@@ -91,7 +91,7 @@ python scripts/phase_offset.py stability --iq data/capture02.sink \
   --positions 80 --band-khz 50 --n-carriers 10 --min-sep-khz 200 --coh-min 0.9 \
   --out research/figures/phase_offset_stability.png
 
-# One figure for the advisor: measured stability + across-retune method
+# One summary figure: measured stability + across-retune method
 python scripts/phase_offset.py plan --iq data/capture02.sink \
   --positions 80 --band-khz 50 --n-carriers 10 --min-sep-khz 200 \
   --out research/figures/phase_offset_plan.png
