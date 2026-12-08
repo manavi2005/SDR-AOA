@@ -16,34 +16,87 @@ Beyond the C++/MATLAB pipeline, the `research/` directory holds the provenance-t
 
 **Sample rate (current):** the capture's rate was pinned to **~12.5 MHz** via the 19 kHz FM stereo pilot (see `research/PANORAMA.md`). The 5 MHz and 15 MHz values in older commands below are superseded — use `12500000` as the sample-rate argument. Inter-antenna bearings are fs-independent, so the direction results do not depend on the exact rate.
 
+### What the Research Found (honest, provenance-tagged summary)
+
+New users should read this before trusting any headline number. Every claim below is tagged **VERIFIED** (from code/data), **REPORTED** (from notes), **ASSUMED**, or **UNKNOWN**, following [`research/findings.md`](ie497_hls_sdr_aoa/research/findings.md) (status 2026-10-21). Negative results and retractions are recorded here on purpose — they are first-class findings, not failures to hide.
+
+#### Retraction — the "HD beats analog" headline was an artifact
+
+- **Retracted claim:** an earlier note said *"of 7 HD-detectable stations, 6 had HD inter-antenna coherence ≥ analog; WLQI analog ≈ 0.46 vs HD ≈ 0.99."*
+- **Corrected finding (VERIFIED** — `scripts/hd_vs_analog.py` with the contamination guard, `data/capture02.sink`, 400 Welch windows**):** the apparent HD advantage was **adjacent-channel leakage, not HD**. Of the 7 stations with energy in the 129–199 kHz "HD" band, **0 are plausible IBOC and 7 are contaminated**. Genuine HD Radio (IBOC) is a *symmetric dual-sideband* OFDM signal sitting **~10–20 dB below** its analog host carrier; every flagged station instead showed a **one-sided** sideband that was **stronger than its own carrier** (impossible for its own HD). WLQI's "HD" band is ~100% energy from **WCKL at +201 kHz**.
+- **UNKNOWN:** `hd_radio` is UNKNOWN in the metadata for every station, so "HD detected" was only a **spectral-energy test** here — never verified IBOC decoding.
+- **Follow-up ([`research/HD_GROUND_TRUTH.md`](ie497_hls_sdr_aoa/research/HD_GROUND_TRUTH.md)):** later HD-Radio ground-truth work found an FCC facility-ID + **~24 m** transmitter-coordinate match, plus a **controlled decode NEGATIVE** — `nrsc5` cannot lock HD from this wideband capture.
+
+#### What survives (VERIFIED — but relative, not accuracy claims)
+
+- **Analog correlation is content-dependent (VERIFIED):** the analog modulation skirts' inter-antenna coherence tracks the program's modulation energy — **8 of 12 stations** show a positive per-time-block correlation (quiet program → worse correlation), e.g. WTBC-FM r=+0.91, WCCQ +0.90, WWDV +1.00, WLQI +0.78. This is a *relative* observation on one capture, **not** a bearing-accuracy claim.
+- **The AoA math is correct (VERIFIED):** the phase convention `dphi = arg(rx1·conj(rx0))`, `theta = asin(dphi·λ/(2π·d))` (angle off broadside) is internally self-consistent across the C++ pipeline, the HLS/CPU golden path, and the Python tools; `|x|>1 → NaN` is correct rejection.
+- **No spatial aliasing (VERIFIED):** `d = 0.8318 m < λ/2` across the whole FM band (d/λ ≈ 0.25–0.30). But the array is **under-spaced**, so sin(θ) only spans ≈±88–108° and phase noise maps to a *larger* angle error than a half-wave array would give.
+
+#### What is NOT established (UNKNOWN / REPORTED)
+
+- **Absolute AoA accuracy is UNKNOWN:** no measured θ has ever been compared to an independently known transmitter bearing. The `simulate_aoa → estimate` check only recovers an *injected* angle (a convention/consistency unit test, same relation injected and inverted) — that is **not** evidence of real-world accuracy.
+- **Two real antennas is REPORTED, not VERIFIED:** the two channels are coherent and distinct (wideband cross-spectrum |ρ| ≈ 0.6–0.74, stable phase — rules out a duplicated or independent-tuner channel), but a splitter from one antenna, or two chains with a fixed cable-phase offset, would look identical. Confirming a real 0.8318 m spatial baseline needs an antenna-swap capture or a single known-bearing source.
+- **One capture, not replicates (VERIFIED):** `sample.sink` is a **byte-prefix of** `capture02.sink`, so there is exactly **one** capture session; the ~1000 FFT windows are correlated observations of one geometry, **not** independent experimental replicates.
+- **Sample rate: documented 5 MHz is REFUTED** (true rate ~10–15 MHz, exact value UNKNOWN in `findings.md`; later narrowed to ~12.5 MHz via the stereo-pilot pin in `research/PANORAMA.md`). Because the committed analysis assumed ~15 MHz, **all absolute station IDs/frequencies are provisional**.
+- **UNKNOWN:** receiver GPS location and antenna baseline azimuth — without them, θ cannot be turned into a compass bearing or validated.
+
+#### Reproducibility gaps (fix before citing any result)
+
+- The committed `output/multistation_aoa_calibrated.csv` is a **stale 31-column** schema from an older binary; the current code emits **38 columns**; the matching run (`output/real_nav_run.csv`) is git-ignored. The committed plots come from the stale CSV while `aoa_summary.txt` comes from the untracked run — **the committed artifacts are not a self-consistent set**.
+- Captures are git-ignored with no checksums, and no run recorded its exact CLI (fs / center / spacing / windows), so **no headline number is reproducible from a fresh clone today**.
+- `navigate_without_gps.py` / `hd_vs_analog.py` default `--csv` to the stale CSV, whose missing columns make `fix` / `selfcal` silently return "need ≥2 stations".
+
+#### Honest bottom line
+
+The signal-characterization, simulation, and bearings-only-resection scaffolding is sound and (in the code) honestly caveated. But **no statement of absolute AoA accuracy, of HD being better for bearing, of a "final receiver position," or of real source localization is supported** by this single, un-ground-truthed, parameter-ambiguous capture. Treat such claims as *relative / repeatability* statements pending (a) recorded capture metadata, (b) an independent bearing reference, and (c) more than one spatial observation.
+
 ## Updated Folder Structure
 ```
 ie497_hls_sdr_aoa/
-├── build/               # Build directory for compiled binaries
-├── data/                # Directory for input/output data files
-│   ├── chicago_fm_station_metadata.csv  # Metadata for FM stations
-│   ├── fmq.kml                          # Station/geographic metadata source file
-│   ├── capture02.sink                   # Example SDR IQ data file
-│   ├── sample.sink                      # Current two-channel raw IQ file used by MATLAB pipeline
-│   └── shortcapture_100mHz.iq           # Short single-channel RTL-SDR capture
-├── hls/                 # HLS/FPGA-oriented source area
-├── matlab/              # MATLAB debugging and validation scripts
-│   └── aoa_matlab_pipeline.m            # Raw IQ -> station isolation -> chunk correlation -> AoA
-├── output/              # Directory for generated outputs
-│   ├── multistation_aoa_calibrated.csv  # AoA results with metadata
-│   └── plots/                           # Generated plots
-├── scripts/             # Scripts for data processing, validation, and positioning
-│   ├── fetch_fcc_fm.py                  # FCC FM Query import (GPS/ERP/HAAT); ERP-weighted station selection
-│   ├── build_chicago_stations.py        # Legacy metadata scraping and merging
-│   ├── plot_multistation_aoa.py         # AoA plotting script
-│   ├── simulate_aoa.py                  # Ground-truth AoA validation, error/aliasing sweep, MUSIC
-│   ├── navigate_without_gps.py          # Bearing resection, ambiguity resolver, self-calibration
-│   └── multipath_probe.py               # Per-subband multipath diagnosis
-├── src/                 # Source code for the project
-│   ├── analyze_multistation_aoa.cpp    # Multi-station AoA analysis
-│   ├── fft.cpp/.h                      # FFT implementation
-│   ├── iq_file_reader.cpp/.h           # IQ file reader
-│   └── math_utils.cpp/.h               # Math utilities
+├── build/               # CMake build output (gitignored, regenerable)
+├── data/                # Input data / metadata
+│   ├── chicago_fm_station_metadata.csv      # Active FM station metadata (FCC-sourced)
+│   ├── chicago_fm_station_metadata_erp.csv  # ERP-weighted station selection
+│   ├── fmq.kml                              # FCC FM Query geographic export
+│   ├── capture02.sink                       # Main dual-channel IQ capture (gitignored, ~10 GB)
+│   ├── sample.sink                          # Dual-channel IQ used by the MATLAB pipeline (gitignored)
+│   └── shortcapture_100mHz.iq               # Short single-channel RTL-SDR capture
+├── src/                 # C++ pipeline + analysis utilities
+│   ├── analyze_multistation_aoa.cpp         # Main multi-station AoA pipeline
+│   ├── analyze_gr_sink_fft.cpp / _phase.cpp # Single-capture FFT / phase inspectors
+│   ├── fft.cpp/.h, math_utils.cpp/.h        # FFT + math core
+│   ├── gr_complex_sink_reader.*, iq_file_reader.*   # Capture readers
+│   └── golden.*, signal_gen.*, frequency_sweep.*    # CPU golden reference + synthetic IQ
+├── hls/                 # Vitis/Vivado HLS kernel, testbench, run_hls.tcl
+├── matlab/              # MATLAB validation
+│   └── aoa_matlab_pipeline.m                # Raw IQ -> station isolation -> chunk correlation -> AoA
+├── scripts/             # Python / MATLAB tooling
+│   ├── fetch_fcc_fm.py                      # FCC FM Query import (GPS/ERP/HAAT); ERP-weighted selection
+│   ├── build_chicago_stations.py            # Legacy metadata scrape/merge
+│   ├── simulate_aoa.py                      # Ground-truth validation, error/aliasing sweep, MUSIC, aperture
+│   ├── navigate_without_gps.py              # Bearing resection, ambiguity resolver, self-calibration
+│   ├── multipath_probe.py                   # Per-subband multipath diagnosis
+│   ├── hd_vs_analog.py                      # HD-vs-analog inter-channel coherence probe
+│   ├── hd_sideband_check.py                 # IBOC digital-sideband presence check
+│   ├── hd_decode_attempt.py                 # NRSC-5 decode attempt (controlled negative)
+│   ├── hd_match_figure.py                   # HD self-report vs FCC ground-truth figure
+│   ├── rf_direction_panorama.py             # RF direction panorama over the FM band
+│   ├── rf_bearing_tracks.py                 # Per-station bearing tracks over time
+│   ├── spatial_null.py                      # Spatial-null / mirror-ambiguity probe
+│   ├── phase_offset.py                      # Inter-channel phase-offset stability
+│   ├── plot_multistation_aoa.py, plot_results.py    # Plotting
+│   └── visualize_aoa.m                      # MATLAB AoA visualization
+├── research/            # Provenance-tagged analysis of the real capture
+│   ├── REPORT.md, findings.md               # Platform audit; provenance-tagged findings + retractions
+│   ├── PANORAMA.md, PHASE_OFFSET.md         # Direction panorama + sample-rate pinning; phase-offset stability
+│   ├── HD_GROUND_TRUTH.md                   # HD Radio as per-station ground truth (facility-ID + ~24 m match)
+│   ├── 00_inventory.md, 01_questions_and_hypotheses.md
+│   ├── experiments/                         # pin_fs_pilot.py, pin_sample_rate.py
+│   └── figures/                             # Generated analysis figures (PNG)
+├── tests/
+│   └── test_acceptance.py                   # AoA-convention + honesty-guard acceptance tests
+├── output/              # Generated results (multistation_aoa_calibrated.csv) and plots/
 ├── CMakeLists.txt       # Build configuration
 └── README.md            # Project documentation
 ```
@@ -333,7 +386,7 @@ cmake --build .
 python ../scripts/fetch_fcc_fm.py --states IL,IN,WI --radius-miles 75
 
 # 2. Run the multi-station AoA pipeline (reads ../data, writes ../output)
-../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.8318 100 10
+../output/analyze_multistation_aoa ../data/capture02.sink 12500000 95500000 0.8318 100 10
 
 # 3. Generate plots
 python ../scripts/plot_multistation_aoa.py
@@ -578,11 +631,11 @@ The multi-station AoA estimation pipeline processes SDR IQ data through the foll
 
 ```bash
 cd build
-../output/analyze_multistation_aoa ../data/capture02.sink 15000000 95500000 0.8318 100 10
+../output/analyze_multistation_aoa ../data/capture02.sink 12500000 95500000 0.8318 100 10
 ```
 
 ### Parameters
-- **Sample Rate**: `15000000` (15 MSPS)
+- **Sample Rate**: `12500000` (~12.5 MSPS — pinned via the 19 kHz FM stereo pilot; inter-antenna bearings are fs-independent)
 - **Center Frequency**: `95500000` (95.5 MHz)
 - **Antenna Spacing**: `0.8318` (meters; the 32.75-inch array baseline)
 - **Window Limit**: `100` (windows processed from the capture)
@@ -680,6 +733,7 @@ python scripts/hd_vs_analog.py --iq data/capture02.sink --from-csv output/multis
 - Multipath reflections can distort phase measurements
 - Weak stations may appear in detection but fail filtering
 - Metadata gaps (missing stations) can lead to unmatched frequencies
+- **Absolute AoA accuracy on the real capture is UNKNOWN** — it has never been checked against an independently known transmitter bearing (see **What the Research Found**). The receiver GPS location and antenna baseline azimuth are UNKNOWN, so θ cannot yet be turned into a compass bearing.
 
 These limitations reflect real-world RF environments and motivate filtering and calibration steps.
 
@@ -716,6 +770,8 @@ The tooling for this comparison, for the joint orientation solve, and for invert
 
 ### Example Insight
 - **WCKL**: Consistently produces stable AoA (~55–62°) due to strong magnitude and low variance.
+
+> **Read this as repeatability, not accuracy.** "Stable" means low variance within one capture, not a validated bearing: per [`research/findings.md`](ie497_hls_sdr_aoa/research/findings.md), absolute AoA accuracy is **UNKNOWN** (no measured θ has been compared to an independently known transmitter bearing), and WCKL is one of the stations whose apparent "HD" energy was adjacent-channel leakage. See **What the Research Found** above.
 
 ## Cleaned Plot Descriptions
 
