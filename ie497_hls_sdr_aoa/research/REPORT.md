@@ -6,8 +6,9 @@ existing single capture. Companion docs: `00_inventory.md`, `01_questions_and_hy
 
 > **Update (2026-11):** the sample rate was later pinned to **~12.5 MHz** via the 19 kHz stereo
 > pilot (`experiments/pin_fs_pilot.py`), refuting both the documented 5 MHz and the ~15 MHz
-> assumption noted below; see `PANORAMA.md`. Inter-antenna bearings are fs-independent, so the AoA
-> results are unaffected. Later HD-Radio ground-truth work is in `HD_GROUND_TRUTH.md`.
+> assumption noted below; see `PANORAMA.md`. The raw inter-antenna phase is fs-independent and the
+> bearings shift well under ~1° across the plausible 10–15 MHz range, so the AoA results are robust
+> to the fs ambiguity (not strictly unaffected). Later HD-Radio ground-truth work is in `HD_GROUND_TRUTH.md`.
 
 ## What was done
 - **Audit** (read-only) of code, data, phase math, the HD methodology, localization framing,

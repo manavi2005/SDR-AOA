@@ -14,7 +14,7 @@ Beyond the C++/MATLAB pipeline, the `research/` directory holds the provenance-t
 - [`research/PHASE_OFFSET.md`](ie497_hls_sdr_aoa/research/PHASE_OFFSET.md) — inter-channel phase-offset stability and the across-retune calibration method.
 - [`research/HD_GROUND_TRUTH.md`](ie497_hls_sdr_aoa/research/HD_GROUND_TRUTH.md) — HD Radio as per-station ground truth: the FCC facility-ID + ~24 m coordinate match, and why this capture can't decode HD (a controlled negative).
 
-**Sample rate (current):** the capture's rate was pinned to **~12.5 MHz** via the 19 kHz FM stereo pilot (see `research/PANORAMA.md`). The 5 MHz and 15 MHz values in older commands below are superseded — use `12500000` as the sample-rate argument. Inter-antenna bearings are fs-independent, so the direction results do not depend on the exact rate.
+**Sample rate (current):** the capture's rate is a **provisional pin to ~12.5 MHz** (≈12.53 MHz) from the 19 kHz FM stereo pilot — not independently certified (see `research/PANORAMA.md`). The documented 5 MHz is **refuted** and the earlier ~15 MHz (implied by the committed CSV offsets) is **superseded** — use `12500000` as the sample-rate argument. The raw inter-antenna phase (`dphi`) is fs-independent; because `fs` only relabels the absolute frequency in the bearing formula, each carrier's bearing shifts well under ~1° across the plausible 10–15 MHz range — so the direction results are **robust to** the exact rate, not strictly independent of it.
 
 ### What the Research Found (honest, provenance-tagged summary)
 
@@ -50,6 +50,97 @@ New users should read this before trusting any headline number. Every claim belo
 #### Honest bottom line
 
 The signal-characterization, simulation, and bearings-only-resection scaffolding is sound and (in the code) honestly caveated. But **no statement of absolute AoA accuracy, of HD being better for bearing, of a "final receiver position," or of real source localization is supported** by this single, un-ground-truthed, parameter-ambiguous capture. Treat such claims as *relative / repeatability* statements pending (a) recorded capture metadata, (b) an independent bearing reference, and (c) more than one spatial observation.
+
+### Research findings (provenance-tagged)
+
+> **Scope & honesty.** Everything below comes from a **single continuous dual-channel capture** (`data/capture02.sink`, ~53 s, one fixed tune + gain). The many FFT windows are therefore *correlated observations of one geometry* — within-capture **repeatability**, not independent replicates and not real-world accuracy. All bearings are **relative / uncalibrated**. Negative results and retractions are kept on purpose; each claim carries its provenance tag.
+
+**1. The whole FM band as a direction map — `rf_direction_panorama.py` (VERIFIED, within-capture).**
+A second coherent antenna adds an entire *direction* axis to the ordinary 1-D spectrum for free: for every frequency bin the inter-channel phase is a relative arrival bearing, `θ(f) = asin(clip(arg⟨X1·conj(X0)⟩·c/(2π·f·d), −1, 1))`. Averaged over the whole capture, **13 coherent carriers separate into distinct `(frequency, bearing)` blobs, and 12 of 13 have a carrier-core bearing spread under 5°** (many 0.1–0.8°). The map is **robust to the sample-rate ambiguity**: the raw per-bin inter-channel phase (`dphi`) is fs-independent, and since `fs` enters a carrier's bearing only through the absolute-frequency relabeling in `θ`'s denominator, changing the assumed `fs` across the plausible 10–15 MHz range shifts each bearing by well under ~1° (sub-degree near band center) — not strictly identical, but robust to the project's biggest unknown. (`--fs2` prints how the frequency *labels* move; it reuses the first-fs bearing rather than recomputing, so it illustrates the relabeling, not a re-derivation.)
+
+![RF direction panorama — frequency × relative bearing × power](ie497_hls_sdr_aoa/research/figures/rf_direction_panorama.png)
+
+```bash
+python scripts/rf_direction_panorama.py --iq data/capture02.sink --fs 12.53e6 --center 95.5e6 \
+  --spacing 0.8318 --nfft 8192 --nwin 6000 --chunks 40 \
+  --labels data/chicago_fm_station_metadata_erp.csv \
+  --csv-out research/figures/panorama_carriers.csv \
+  --out research/figures/rf_direction_panorama.png --fs2 10e6
+```
+Read-only; streams the ~10 GB file in bounded chunks; numpy + matplotlib only.
+
+**2. How bearings move over time — `rf_bearing_tracks.py` (REPORTED).**
+Streaming the whole file and tracking each carrier's power, inter-channel phase (= bearing), and coherence vs time shows the capture is **not globally stationary**: strong carriers (prov. WCKL, WLQI) stay **phase-pinned** (coherence ≈ 1.0, bearing flat → array/clock stable); one carrier near 96.0 MHz (prov. WLKG) **deep-fades > 24 dB quasi-periodically with coherence collapsing 1.0 → ~0.4 in lockstep**; and ~90.5 / ~93.8 MHz **wander 42–44° in bearing at near-flat power**. After referencing every carrier to a stable one to strip any shared LO/clock drift, per-emitter residuals of 30–54° remain — so the drift is **per-emitter / per-path, not one instrument artifact**. A bearing that moves while power stays flat is invisible to a single antenna.
+
+![RF bearing tracks over time — power, relative bearing, coherence](ie497_hls_sdr_aoa/research/figures/rf_bearing_tracks.png)
+
+```bash
+python scripts/rf_bearing_tracks.py --iq data/capture02.sink --fs 12.53e6 --center 95.5e6 \
+  --spacing 0.8318 --nfft 8192 --positions 60 --win-per-chunk 300 --band-khz 25 \
+  --from-csv research/figures/panorama_carriers.csv \
+  --freqs 97.7,97.9,100.0,96.0,90.5,93.8 --ref WCKL \
+  --out research/figures/rf_bearing_tracks.png
+```
+Needs the panorama sidecar CSV (`--from-csv`, produced by the panorama's `--csv-out`) or an explicit `--freqs` list.
+
+**3. The hard 2-element ceiling, demonstrated — `spatial_null.py` (VERIFIED physics + a controlled NEGATIVE).**
+Two coherent antennas place **exactly one** complex null (`y = X1 − w·X0`); its depth is set by the band's inter-channel coherence, `depth = −10·log10(1 − |γ|²)`. On synthetic ground truth (`validate`) one source nulls deep, two already drop the coherence, and three cannot be cleaned by one null — the ceiling. On real data a well-behaved control carrier (~97.9 MHz) nulls to a **17 dB median (min 15.6 dB), 0/80 collapses**, while the ~96.0 MHz carrier **fails about half the time** (coherence < 0.7 at ~51% of points; the single null falls to ~0.6 dB). That failure is **not** a hidden second emitter or a resolved second path — an adversarial pass (which overturned the first draft) showed it is a *faded* carrier plus frequency-selective inter-channel phase, and a single moving path reproduces it as well as two arrivals would. **Two elements cannot tell those apart.**
+
+![Spatial-null tracking — the 2-element ceiling on a fading carrier](ie497_hls_sdr_aoa/research/figures/rf_spatial_null_wlkg.png)
+
+```bash
+python scripts/spatial_null.py validate                              # synthetic ground truth
+python scripts/spatial_null.py table --iq data/capture02.sink        # per-station null depths
+python scripts/spatial_null.py track --iq data/capture02.sink \
+  --target-freq 96.0 --control-freq 97.9 --positions 80 \
+  --out research/figures/rf_spatial_null_wlkg.png                     # the headline probe
+```
+
+**4. Inter-channel phase offset — `phase_offset.py` (MEASURED bound + a RETRACTION).**
+Every bearing depends on the inter-channel phase offset the hardware adds when the synthesizer locks; a **retune re-rolls it and a gain change can shift it**, so any calibration is per-configuration. Within this one tune + gain the cleanest carriers hold to **~2.4–2.9° over the full 53 s with no jump, step, or ramp** — an **upper bound** on within-tune drift (it still contains each station's own propagation + noise, so it is *not* a hardware-only number). An earlier draft that isolated a **~2.7° "common-mode = hardware offset" is retracted**: the cross-station average provably leaks propagation (inject 2° common + 8° per-station → the extractor returns 4.4°, not 2°), and the cleanest carriers don't track it. Cleanly isolating the hardware offset needs a **reference tone injected into both channels across ≥ 2 retunes** — the tooling is ready — the `offset` mode reads it from the real multi-config captures, and the method recovers injected offsets to < 0.1° on synthetic ground truth (the `validate` mode) — but no such capture exists yet.
+
+![Inter-channel phase-offset stability over the capture](ie497_hls_sdr_aoa/research/figures/phase_offset_stability.png)
+
+```bash
+python scripts/phase_offset.py stability --iq data/capture02.sink --positions 80 --band-khz 50 \
+  --n-carriers 10 --min-sep-khz 200 --coh-min 0.9 --out research/figures/phase_offset_stability.png
+python scripts/phase_offset.py validate   # synthetic across-retune method (no capture needed)
+```
+
+**5. HD Radio as per-station ground truth — a VERIFIED match, and an honest decode NEGATIVE.**
+Bearings are relative partly because station identity and the receiver's own position/orientation are unknown. HD Radio (IBOC / NRSC-5) would resolve identity: its digital sidebands carry the station's **FCC facility ID and transmitter coordinates**.
+- **VERIFIED match (`hd_match_figure.py`):** an NRSC-5 decode of **WLIT 93.9** self-reports facility **70042** at **41.8787, −87.6356**; the project's FCC metadata row for facility 70042 is **WLIT-FM at 41.878917, −87.635611** — **facility ID exact, coordinates ~24 m apart**. So the HD "Station location" field is the licensed transmitter site. *Scope: this cross-checks a reference HD decode against the FCC database; it does **not** decode HD from this project's own capture.*
+- **Controlled NEGATIVE (`hd_decode_attempt.py`):** decoding HD straight out of `capture02.sink` gives **zero synchronisation across ~150 attempts** (7 strongest stations × both spectral orientations × a 12.49–12.57 MHz fs grid × coherent two-antenna combining, ~+3 dB). A **positive control** (nrsc5 decodes its own bundled sample) and a **pipeline control** (that sample round-trips through this exact resampler + cu8 packer and still decodes) both pass — so this is **SNR-limited** (the digital sits ~20–40 dB under the analog on a wideband survey capture), **not a tooling bug**. Pulling coordinates end-to-end needs a dedicated, higher-gain, single-station capture.
+- **Presence check (`hd_sideband_check.py`, REPORTED / inconclusive):** looking for the ±129–199 kHz IBOC plateaus in the PSD is **adjacent-channel-contaminated** on the dense 200 kHz FM grid, so per-station PSD verdicts are unreliable; the decoder-in-the-loop test above is authoritative (and negative).
+
+![HD self-report vs FCC licensing data — facility 70042 matches to ~24 m](ie497_hls_sdr_aoa/research/figures/hd_match.png)
+
+```bash
+python scripts/hd_match_figure.py                       # self-contained figure, no capture needed
+python scripts/hd_sideband_check.py                     # PSD presence check (streams one window)
+python scripts/hd_decode_attempt.py --carrier 91.408 --nrsc5 /path/to/nrsc5   # needs scipy + nrsc5
+```
+`hd_match.png` is committed; `hd_sideband_check.png` is generated at runtime. Full write-up: [`research/HD_GROUND_TRUTH.md`](ie497_hls_sdr_aoa/research/HD_GROUND_TRUTH.md).
+
+**6. Retraction — "HD beats analog" was an artifact (`hd_vs_analog.py`).**
+An earlier headline (HD inter-antenna coherence ≥ analog for 6 of 7 stations; WLQI analog ≈ 0.46 vs HD ≈ 0.99) is **withdrawn**. Re-run with a contamination guard, **0 of 7 "HD" detections are plausible IBOC** — all 7 are adjacent-channel leakage (a *one-sided* sideband **+2 to +37 dB above** the host carrier, impossible for a station's own HD, which is symmetric and sits ~10–20 dB *below* its carrier). The coherence method itself was sound (bandwidth-matched, 400 Welch segments); the confound was spectral contamination. The tool and its honest scope are documented under **HD vs. Analog Coherence** below.
+
+### What is NOT established yet
+
+Stated plainly so nothing above is over-read:
+- **No absolute AoA accuracy.** No measured angle has ever been compared against an independently known transmitter bearing. The `simulate_aoa` → estimator check only recovers an *injected* angle (a convention/consistency unit test), which is not evidence of real-world accuracy.
+- **No real-world localization / receiver fix.** One stationary capture, correlated windows, and FM stations at a single receiver do not form independent intersections for an unknown emitter. The positioning tools run against **synthetic** ground truth and against this capture; a real fix needs recorded receiver GPS + baseline azimuth (not yet captured).
+- **The 0.8318 m two-antenna baseline is REPORTED, not VERIFIED.** A one-antenna splitter, or two chains with a fixed cable-phase offset, would look identical in the cross-spectrum; confirming a real spatial baseline needs an antenna-swap capture or one surveyed known-bearing source.
+- **Sample rate is provisional** (~12.5 MHz, pilot-pinned, not independently certified), so absolute station IDs are provisional — though bearings are only weakly sensitive to it (each shifts well under ~1° across the plausible 10–15 MHz range).
+- **One capture only** (`sample.sink` is a byte-prefix of `capture02.sink`).
+- **Reproducibility.** The committed `output/multistation_aoa_calibrated.csv` and plots come from an **older run and a 31-column schema (center 98 MHz)**, while the current binary emits the 38-column FCC-geometry schema at center 95.5 MHz; captures are git-ignored and un-checksummed. Regenerate results from your own capture with the current build rather than citing the committed example numbers.
+
+### Acceptance tests (honesty guards)
+
+`tests/test_acceptance.py` turns the AoA conventions and honesty guards into runnable checks (numpy-only, no hardware or captures): plane-wave angle recovery, out-of-range phase → NaN (not a fabricated angle), channel-swap sign flip, circular vs naive wrapped-mean, pure noise → no spurious coherence, and bearings-only resection being well-conditioned under good geometry but degenerate (huge GDOP) for parallel bearings. **7/7 pass** as of the last report.
+```bash
+python tests/test_acceptance.py          # or: python -m pytest tests/test_acceptance.py
+```
 
 ## Updated Folder Structure
 ```
@@ -635,7 +726,7 @@ cd build
 ```
 
 ### Parameters
-- **Sample Rate**: `12500000` (~12.5 MSPS — pinned via the 19 kHz FM stereo pilot; inter-antenna bearings are fs-independent)
+- **Sample Rate**: `12500000` (~12.5 MSPS — a *provisional* pin from the 19 kHz FM stereo pilot, not independently certified; the documented 5 MHz is refuted and the earlier 15 MHz superseded. The raw inter-antenna phase is fs-independent and bearings shift well under ~1° across the plausible 10–15 MHz range, so direction results are robust to the exact rate — see `research/PANORAMA.md`.)
 - **Center Frequency**: `95500000` (95.5 MHz)
 - **Antenna Spacing**: `0.8318` (meters; the 32.75-inch array baseline)
 - **Window Limit**: `100` (windows processed from the capture)

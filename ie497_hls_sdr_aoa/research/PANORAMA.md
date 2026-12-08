@@ -27,9 +27,12 @@ to a single antenna**.
   carrier-core bearing spread < 5° (many 0.1–0.8°). Bearings are mutually distinct and span the
   full under-spaced range.
 - **fs-robustness (the rigor result):** the per-bin inter-channel phase is a *raw observable*
-  that does **not** depend on the sample rate. Re-running at fs = 10 vs 12.53 MHz leaves every
-  bearing identical and only relabels the frequency axis — so the direction map survives the
-  project's single biggest unknown. (`--fs2` prints the side-by-side.)
+  that does **not** depend on the sample rate. The bearing itself depends on fs only weakly — fs
+  relabels the absolute frequency `f` that enters `theta`'s denominator — so re-running at fs = 10 vs
+  12.53 MHz shifts each carrier's bearing by well under ~1° across the band (sub-degree near center)
+  while mainly relabeling the frequency axis: **robust to** the project's single biggest unknown, not
+  strictly identical. (`--fs2` prints how the frequency labels move; it reuses the first-fs bearing
+  rather than recomputing it, so it illustrates the relabeling, not a re-derivation at the second fs.)
 - **Temporal (uses the whole 10 GB file):** strong carriers (WCKL, WLQI) stay **phase-pinned**
   (coherence ≈ 1.0, bearing flat → array/clock are stable), while `~96.0 MHz` (prov. WLKG)
   **deep-fades > 24 dB quasi-periodically with coherence collapsing 1.0 → ~0.4 in lockstep**
