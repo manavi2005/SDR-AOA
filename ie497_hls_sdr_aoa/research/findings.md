@@ -9,6 +9,10 @@ results, not just averages.
 
 ## 1. HD vs analog — the earlier headline is an ARTIFACT (corrected)
 
+> **Follow-up:** `HD_GROUND_TRUTH.md` covers the later HD-Radio ground-truth work — the FCC
+> facility-ID + ~24 m coordinate match, and a controlled decode negative (nrsc5 cannot lock HD from
+> this wideband capture).
+
 **Earlier claim (now retracted):** "of 7 HD-detectable stations, 6 had HD inter-antenna
 coherence ≥ analog; WLQI analog ≈ 0.46 vs HD ≈ 0.99."
 

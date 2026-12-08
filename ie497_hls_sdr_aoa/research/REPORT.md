@@ -4,6 +4,11 @@ Date 2026-10-21. Read-only audit (8-agent pass) + targeted baseline experiments 
 existing single capture. Companion docs: `00_inventory.md`, `01_questions_and_hypotheses.md`,
 `findings.md`. All claims carry provenance; nothing here asserts real-world localization.
 
+> **Update (2026-11):** the sample rate was later pinned to **~12.5 MHz** via the 19 kHz stereo
+> pilot (`experiments/pin_fs_pilot.py`), refuting both the documented 5 MHz and the ~15 MHz
+> assumption noted below; see `PANORAMA.md`. Inter-antenna bearings are fs-independent, so the AoA
+> results are unaffected. Later HD-Radio ground-truth work is in `HD_GROUND_TRUTH.md`.
+
 ## What was done
 - **Audit** (read-only) of code, data, phase math, the HD methodology, localization framing,
   and reproducibility, with an adversarial honesty pass. Key verified facts and every

@@ -4,6 +4,18 @@
 
 This project implements a two-channel FFT-based Angle of Arrival (AoA) estimator using C++ and HLS. It is designed for both CPU-based validation and FPGA acceleration via HLS. The system demonstrates real-world RF signal processing by combining SDR data, DSP techniques, calibration, and metadata integration to perform reliable multi-source direction estimation.
 
+## Research & Analysis Notes
+
+Beyond the C++/MATLAB pipeline, the `research/` directory holds the provenance-tagged analysis of the real two-channel capture. Every claim is tagged (**VERIFIED** / **REPORTED** / **ASSUMED** / **UNKNOWN**), and negative results and retractions are recorded, not just averages.
+
+- [`research/REPORT.md`](ie497_hls_sdr_aoa/research/REPORT.md) — platform audit + baseline experiments.
+- [`research/findings.md`](ie497_hls_sdr_aoa/research/findings.md) — provenance-tagged findings, including retracted overclaims.
+- [`research/PANORAMA.md`](ie497_hls_sdr_aoa/research/PANORAMA.md) — RF direction panorama over the FM band, and the sample-rate pinning.
+- [`research/PHASE_OFFSET.md`](ie497_hls_sdr_aoa/research/PHASE_OFFSET.md) — inter-channel phase-offset stability and the across-retune calibration method.
+- [`research/HD_GROUND_TRUTH.md`](ie497_hls_sdr_aoa/research/HD_GROUND_TRUTH.md) — HD Radio as per-station ground truth: the FCC facility-ID + ~24 m coordinate match, and why this capture can't decode HD (a controlled negative).
+
+**Sample rate (current):** the capture's rate was pinned to **~12.5 MHz** via the 19 kHz FM stereo pilot (see `research/PANORAMA.md`). The 5 MHz and 15 MHz values in older commands below are superseded — use `12500000` as the sample-rate argument. Inter-antenna bearings are fs-independent, so the direction results do not depend on the exact rate.
+
 ## Updated Folder Structure
 ```
 ie497_hls_sdr_aoa/
