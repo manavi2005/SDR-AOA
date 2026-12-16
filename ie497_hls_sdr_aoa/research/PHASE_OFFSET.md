@@ -47,7 +47,7 @@ stable to within a few degrees, with no jumps; hardware vs propagation is not se
 
 ## Verification (adversarial — each check could falsify the claim)
 
-Run against the real capture and against synthetic ground truth (`scratch: verify2.py`):
+Run against the real capture and against synthetic ground truth:
 
 1. **Robustness** — the cross-station common-mode is 2.2–3.4° across every knob (nfft 4096–16384,
    positions 40–160, band 25–90 kHz, coherence gate 0.85–0.95, station separation 200–300 kHz). The

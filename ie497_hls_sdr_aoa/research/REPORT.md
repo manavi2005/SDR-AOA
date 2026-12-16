@@ -1,6 +1,6 @@
 # Technical report — SDR AoA platform audit & baseline experiments
 
-Date 2026-10-21. Read-only audit (8-agent pass) + targeted baseline experiments against the
+Date 2026-10-21. Read-only audit + targeted baseline experiments against the
 existing single capture. Companion docs: `00_inventory.md`, `01_questions_and_hypotheses.md`,
 `findings.md`. All claims carry provenance; nothing here asserts real-world localization.
 
@@ -12,7 +12,7 @@ existing single capture. Companion docs: `00_inventory.md`, `01_questions_and_hy
 
 ## What was done
 - **Audit** (read-only) of code, data, phase math, the HD methodology, localization framing,
-  and reproducibility, with an adversarial honesty pass. Key verified facts and every
+  and reproducibility, with a provenance-and-honesty review. Key verified facts and every
   overclaim are in `00_inventory.md` and `findings.md`.
 - **Experiment — pin the sample rate** (two methods on the raw IQ): a 200 kHz-raster fit
   (`experiments/pin_sample_rate.py`, inconclusive — biased to small fs) and a 19 kHz

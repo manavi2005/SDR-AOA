@@ -1,8 +1,3 @@
 # CLAUDE.md
 
-This project's conventions for AI assistants live in **[AGENTS.md](AGENTS.md)** — read it
-first. It covers the layout, build/run commands, the measurement invariants (baseline,
-sample rate, and that bearings are **relative / uncalibrated**), the HD-Radio ground-truth
-status, and the provenance-tagging / honesty discipline used throughout `research/`.
-
-For exact commands and the full pipeline reference, see **[README.md](README.md)**.
+Conventions for contributors live in **[AGENTS.md](AGENTS.md)**, which routes to the right sub-project. This repo has two, each self-contained: `ie497_hls_sdr_aoa/` (FM / HLS AoA) and `ie497_adsb_aoa/` (ADS-B AoA). When working inside a folder, read that folder's `AGENTS.md` and `README.md` first.
