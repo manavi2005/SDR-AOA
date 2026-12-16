@@ -38,7 +38,7 @@ Receiver site (confirmed accurate): **41.8825, −87.6441** (Chicago).
 Antenna baseline (independent hand measurement): **≈ 4 ft E, 10 ft S** of rx1.
 
 > **Historical note:** an early pass misread the 16-bit captures as 8-bit and wrongly concluded
-> "no decodable ADS-B." That is retracted; the data is excellent. Always anchor the sample format
+> "no decodable ADS-B." That is retracted; the data decodes cleanly. Always anchor the sample format
 > against an external reference (file-size/duration, a real decoder) before concluding anything.
 
 ## Results (status-tagged — see `docs/LOG.md` for evidence)

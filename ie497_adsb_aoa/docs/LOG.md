@@ -2,11 +2,11 @@
 
 Running record of what each step actually established. Newest at the bottom.
 
-> **!! FORMAT CORRECTION (2026-12-16):** The captures are **SC16Q11 (signed 16-bit, +/-2047), 2.4 MSPS** -- NOT 8-bit. Experiments 1, 2, 2b, 2c below were run on the data misread as 8-bit and their conclusions ("incoherent / no decodable ADS-B") are **RETRACTED**. See "CORRECTION + Experiment 3" at the bottom. The data is excellent.
+> **!! FORMAT CORRECTION (2026-12-16):** The captures are **SC16Q11 (signed 16-bit, +/-2047), 2.4 MSPS** -- NOT 8-bit. Experiments 1, 2, 2b, 2c below were run on the data misread as 8-bit and their conclusions ("incoherent / no decodable ADS-B") are **RETRACTED**. See "CORRECTION + Experiment 3" at the bottom.
 
 ---
 
-## 2026-12-16 — Experiment 1: format, sync, coherence (`scripts/adsb_twochan.py`)
+## Experiment 1: format, sync, coherence (`scripts/adsb_twochan.py`)
 
 **Goal:** confirm the two channels are a usable coherent pair, and nail the file format, before any AoA.
 
@@ -34,7 +34,7 @@ python scripts/adsb_twochan.py --rx1 data/20261214T192114.916818175_rx1.dat \
 
 ---
 
-## 2026-12-16 — Experiment 2: preamble detection + per-burst phase (`scripts/adsb_aoa.py`)
+## Experiment 2: preamble detection + per-burst phase (`scripts/adsb_aoa.py`)
 
 **Goal:** detect ADS-B preambles, pin fs, and measure the per-burst inter-channel phase (AoA).
 
@@ -59,7 +59,7 @@ Caveat: `adsb_aoa.py`'s MAD preamble detector fires on the dense incoherent acti
 
 ---
 
-## 2026-12-16 — Experiment 2b: the Dec-8 dedicated two-channel capture (same tests)
+## Experiment 2b: the Dec-8 dedicated two-channel capture (same tests)
 
 Peeked 80 MB prefixes of both channels from `...two_channel...tar.gz` (members `rx1.dat`, `rx2.dat`, **11.2 GB each, cs8**).
 
@@ -75,7 +75,7 @@ Peeked 80 MB prefixes of both channels from `...two_channel...tar.gz` (members `
 
 ---
 
-## 2026-12-16 — Experiment 2c: decoder confirmation (dump1090-fa)
+## Experiment 2c: decoder confirmation (dump1090-fa)
 
 Installed `dump1090-fa` 11.1 and decoded a 50 s chunk of Dec-14 `rx1` (cs8 -> uc8), at 2.4 MSPS AND resampled from every candidate rate (2.0 / 2.4 / 2.56 / 3.2 / 4.0 / 8.0 / 12.0 / 20.0 MSPS -> 2.4):
 - **good-CRC messages = 0 at EVERY rate** (1-bit "repairs" 0-3, consistent with random chance on noise; 2-bit 0).
@@ -89,9 +89,9 @@ Tooling is now ready to vet the NEXT capture in minutes: `adsb_twochan.py` (form
 
 ---
 
-## 2026-12-16 — CORRECTION (format) + Experiment 3: per-aircraft RX2-RX1 phase WORKS
+## CORRECTION (format) + Experiment 3: per-aircraft RX2-RX1 phase WORKS
 
-**RETRACTION:** Experiments 1 / 2 / 2b / 2c are INVALID -- they were run on the data read as 8-bit. The captures are **SC16Q11 (signed 16-bit, +/-2047), 2.4 MSPS, 1090 MHz**. Reading 16-bit as 8-bit interleaves each sample's high/low bytes as fake I/Q, scrambling phase and destroying the pulses -- hence the bogus "incoherent / no ADS-B" result. Tells I missed: the byte histogram piled at 0/255 was the sign-extension high bytes of small int16 values; and `size/4/2.4MSPS = 288 s` matches the 287 s video (8-bit never divided cleanly).
+**RETRACTION:** Experiments 1 / 2 / 2b / 2c are INVALID -- they were run on the data read as 8-bit. The captures are **SC16Q11 (signed 16-bit, +/-2047), 2.4 MSPS, 1090 MHz**. Reading 16-bit as 8-bit interleaves each sample's high/low bytes as fake I/Q, scrambling phase and destroying the pulses -- hence the bogus "incoherent / no ADS-B" result. Tells in hindsight: the byte histogram piled at 0/255 was the sign-extension high bytes of small int16 values; and `size/4/2.4MSPS = 288 s` matches the 287 s video (8-bit never divided cleanly).
 
 **Confirmed with the correct format (SC16Q11):**
 - dump1090-fa decodes **reliable ADS-B**: ~4100 CRC-valid DF17/18 messages in 60 s (~69/s), real airborne + surface positions.
@@ -107,13 +107,13 @@ Tooling is now ready to vet the NEXT capture in minutes: `adsb_twochan.py` (form
 
 ---
 
-## 2026-12-16 — Experiment 4 + 5: measured-vs-geometry, and self-calibrated baseline (`scripts/adsb_geometry.py`)
+## Experiment 4 + 5: measured-vs-geometry, and self-calibrated baseline (`scripts/adsb_geometry.py`)
 
 Decode each aircraft's CPR position (pyModeS v2 `position_with_ref` @ receiver 41.8825,-87.6441), measure RX2-RX1 phase per message, compute the geometric inter-antenna phase from (az, el, baseline), compare.
 
 **Exp 4 (geometric-phase overlay):** measured phase overlaid on the ASSUMED-geometry prediction (4 ft E, 10 ft S). Well-behaved aircraft match cleanly (A44238: measured and predicted both ~+125 deg, flat); fast crossers track the predicted sawtooth. `figures/exp4_measured_vs_geometry.png`.
 
-**Exp 5 (SELF-CALIBRATE the array):** jointly least-squares fit the baseline vector (dE,dN) + hardware offset to ALL coherent position messages (841 msgs, 38 aircraft), unwrapping each measurement around the current model and iterating 3x. Result:
+**Exp 5 (self-calibrate the array):** jointly least-squares fit the baseline vector (dE,dN) + hardware offset to ALL coherent position messages (841 msgs, 38 aircraft), unwrapping each measurement around the current model and iterating 3x. Result:
 - assumed : +4.0 ft E, -10.0 ft (S), |d|=3.28 m, residual RMS **93 deg**.
 - FITTED  : **+4.0 ft E, -10.4 ft (S)**, |d|=3.40 m, residual RMS **74 deg**.
 The aircraft RECOVER the hand-measured antenna geometry to within ~0.4 ft, and the fitted geometry explains the data better (93 -> 74 deg). A self-calibrating interferometer from opportunistic ADS-B. `figures/exp5_selfcal_baseline.png`.
@@ -122,7 +122,7 @@ The aircraft RECOVER the hand-measured antenna geometry to within ~0.4 ft, and t
 
 ---
 
-## 2026-12-16 — Exp 5 tightened on the Dec-8 19-min capture (streaming, 3-D baseline)
+## Exp 5 tightened on the Dec-8 19-min capture (streaming, 3-D baseline)
 
 Streamed 0-600 s of the Dec-8 capture in 60 s chunks (memory-bounded): **5880 coherent position messages across 95 aircraft, all bearings covered.**
 
@@ -140,7 +140,7 @@ Self-calibrated **3-D** baseline (fit dE,dN,dU + offset over all 5880 msgs, iter
 
 ---
 
-## 2026-12-16 — Exp 5 residual: clean step-by-step diagnosis (what limits ~75 deg)
+## Exp 5 residual: clean step-by-step diagnosis (what limits ~75 deg)
 
 Receiver location (41.8825, -87.6441) confirmed ACCURATE (not an error source).
 
@@ -155,7 +155,7 @@ Further residual reduction would need a bigger effort (even/odd-pair global CPR 
 
 ---
 
-## 2026-12-16 — Exp 5 final step: even/odd-pair global CPR (position accuracy ruled OUT)
+## Exp 5 final step: even/odd-pair global CPR (position accuracy ruled OUT)
 
 Replaced single-message `position_with_ref` with even/odd-pair GLOBAL CPR (~10 m) + interpolation to each phase time.
 - FITTED geom: E=+3.9 N=-10.4 U=+0.5 ft, residual RMS **74.3 deg** (was 75.8 with single-message). Geometry STABLE.
@@ -167,7 +167,7 @@ Replaced single-message `position_with_ref` with even/odd-pair GLOBAL CPR (~10 m
 
 ---
 
-## 2026-12-16 — 3-channel check: RX_RTLSDR1 is NOT coherent (elevation extension not viable)
+## 3-channel check: RX_RTLSDR1 is NOT coherent (elevation extension not viable)
 
 RX_RTLSDR1 (Dec-14 session) = cu8, 288 s, decodes real 1090 ADS-B (same planes). But vs rx1:
 - inter-channel LO frequency offset **+2053 Hz** (the rx1/rx2 pair was 0 Hz / shared clock).
@@ -178,7 +178,7 @@ RX_RTLSDR1 (Dec-14 session) = cu8, 288 s, decodes real 1090 ADS-B (same planes).
 
 ---
 
-## 2026-12-16 — Exp 6 (per-aircraft RF signature): carrier-offset fingerprint WORKS
+## Exp 6 (per-aircraft RF signature): carrier-offset fingerprint WORKS
 
 fs re-checked FROM THE SIGNAL (not assumed): median 2.411, mean 2.405 MSPS over 120 msgs -> 2.4 MSPS correct to ~0.3-0.5%. fs-independent for AoA/geometry; used as-is here.
 
@@ -192,15 +192,15 @@ Also found: dense traffic -> most messages COLLIDE (~1008 clean of 4417); collis
 
 Open question (capture setup): do any captures exist at >=4-5 MSPS? That would unlock pulse-shape distortion (and better AoA timing).
 
-## 2026-12-16 — Exp 6 extras: equivalent-time pulse shape + 173-aircraft fingerprint
+## Exp 6 extras: equivalent-time pulse shape + 173-aircraft fingerprint
 
-**Equivalent-time pulse reconstruction** ("defying" the single-shot Nyquist limit): the ADS-B pulse REPEATS, and each message's timing hits a different sub-sample phase. Aligning each message sub-sample (parabolic preamble-corr refine) and pooling 1399 msgs x 4 preamble pulses = 33,576 samples -> reconstructs the 0.5 us pulse at **~0.017 us** resolution (25x finer than the 0.417 us sample period), measured 10-90% rise ~372 ns. `figures/exp6_pulse_shape.png`. Honest caveat: it's the RECEIVER-BANDLIMITED pulse (content > +/-1.2 MHz was filtered before the ADC, so the true ~0.1 us transponder edge shows as ~372 ns) -- but the pulse SHAPE is recovered, which I'd wrongly called impossible.
+**Equivalent-time pulse reconstruction** ("defying" the single-shot Nyquist limit): the ADS-B pulse REPEATS, and each message's timing hits a different sub-sample phase. Aligning each message sub-sample (parabolic preamble-corr refine) and pooling 1399 msgs x 4 preamble pulses = 33,576 samples -> reconstructs the 0.5 us pulse at **~0.017 us** resolution (25x finer than the 0.417 us sample period), measured 10-90% rise ~372 ns. `figures/exp6_pulse_shape.png`. Honest caveat: it's the RECEIVER-BANDLIMITED pulse (content > +/-1.2 MHz was filtered before the ADC, so the true ~0.1 us transponder edge shows as ~372 ns) -- but the pulse SHAPE is recovered, which had earlier been called impossible.
 
 **Carrier fingerprint, expanded:** the "4 aircraft" earlier was just a >=40-clean-msg plot cutoff. Over 120 s: 173 aircraft, 51 with >=8 clean msgs. Most transponders cluster within +/-30 kHz of nominal; clear outliers (A44238 +196 kHz, others +62 kHz); A0B659 dead-stable at -28 kHz +/- 2 kHz. The spread across aircraft is the RF fingerprint. `figures/exp6_carrier_offset.png`.
 
 ---
 
-## 2026-12-16 — Dashboard (all aircraft) + the headline number: SUB-DEGREE AoA
+## Dashboard (all aircraft) + the headline number: SUB-DEGREE AoA
 
 `scripts/adsb_dashboard.py` -- one view of the whole pipeline on ALL decoded aircraft (Dec-14, 240 s): map of 50 tracks, measured-vs-true bearing, carrier fingerprint, bearing-error vs azimuth. `figures/dashboard.png`.
 
@@ -210,7 +210,7 @@ HONEST CAVEATS: (1) the cycle is resolved USING the ADS-B position, so this is a
 
 ---
 
-## 2026-12-16 — Deep-mining sweep (parallel analysis) + independent verification
+## Deep-mining sweep (parallel analysis) + independent verification
 
 Ran an 8-angle parallel mining pass on the coherent capture. Then independently re-checked the two headline "cool" claims:
 
@@ -220,7 +220,7 @@ Ran an 8-angle parallel mining pass on the coherent capture. Then independently 
 
 **Other measured-solid findings (well-evidenced, not each independently re-verified):** directional frequency-selective multipath fingerprinting a reflector ~N of the antenna (ripple 37deg N vs 11deg SW, range/el-controlled); rx2/rx1 amplitude ratio swings ~17 dB with azimuth (r=-0.86, 40 aircraft) = an amplitude-only bearing cue; the "quiet" 95.5% of the band holds a coherent 74.192 kHz spur comb + a +-319 kHz pair usable as a free inter-channel phase reference; ADS-B is only ~13-17% of 1090 traffic (TCAS DF0 dominates 270-370/s); 23 ns coherent inter-channel preamble timing from 2.4 MSPS (1/18 sample); envelope-TDOA can't do AoA here (geom delay 11ns < 23ns noise) -> carrier-phase is the only AoA path; ICAO 39d2a3 broadcasts ident+status 282 s but NEVER position/velocity (suppressed position); pulse SHAPE is a null fingerprint at 2.4 MSPS but transmitter phase-noise separates aircraft (3.9-26 deg) and A0B659 shows a repeatable +5 kHz intra-burst chirp.
 
-## 2026-12-16 — Doppler: four metrics, honest verdict
+## Doppler: four metrics, honest verdict
 
 Follow-up: try harder (Doppler is physically there, ~+-330 Hz abf09e). Improved carrier estimator (envelope>0.35max, 2 Hz grid) -> a0b659 per-msg MAD 285 Hz (agent ~197, close), but abf09e 1171 Hz (collision-limited). Four tests:
 1. per-message raw corr (no gate): contaminated (99 kHz swing from collisions).
@@ -230,36 +230,36 @@ Follow-up: try harder (Doppler is physically there, ~+-330 Hz abf09e). Improved 
 
 VERDICT: Doppler is REAL in the carrier at population level (slope ~0.74, p=0.003, correct direction, consistent with physical gain 1) but NOT cleanly recoverable per-aircraft here -- per-message carrier precision is collision-limited (~1 kHz for fast aircraft) vs the ~300 Hz Doppler. The initial r=0.92 was 5 hand-picked aircraft and overstated robustness. Caveat: the weak pooled correlation could be partly SNR-dependent estimator bias (SNR changes as aircraft approach/recede), not purely Doppler. Needs bit-aided coherent demod + 2-ch combining or a higher-rate/less-congested capture to extract cleanly.
 
-## 2026-12-16 — Iterative TEMPORAL SIC: honest NEGATIVE (pivot to spatial)
+## Iterative TEMPORAL SIC: honest NEGATIVE (pivot to spatial)
 
 Built `scripts/adsb_sic.py` (reconstruct each decoded msg's ideal PPM waveform from its bits, fit carrier+gain, subtract, re-decode residual, iterate). Validation gate killed it: single-message cancellation ~0 dB. Debugged thoroughly:
 - preamble-only align (adsb_sic.align_frac, +-60 search) locks onto strong NEIGHBOR pulses in dense traffic, not the decoded msg's preamble (symptom: "strongest" msgs have 0.7 preamble but 0.04 data; same hex recurs).
 - Full-waveform joint lag+carrier+gain search on the 8 DATA-strongest isolated msgs: median best-case cancellation 0.9 dB (one hit 5.6 dB), env-cov corr <=0.36.
 VERDICT: single-channel temporal waveform-subtraction SIC is DEFEATED on this 2.4 MSPS dense capture. Reasons: (1) 0.5us pulse = 1.2 samples -> can't model the bandlimited pulse shape well enough to cancel; (2) every data region overlaps other aircraft; (3) dump1090's capture effect already decodes through collisions. This is WHY the decode-only approaches just use dump1090 rather than SIC. The SIC that works here is SPATIAL (verified: 2-ch beamforming +61%, nulls an interferer's bearing to recover a buried victim). `figures/sic_iterative.png` shows the honest null (0 recovered). Reusable primitive stays in adsb_sic.py but temporal SIC is not pursued further.
 
-## 2026-12-16 — CRAZY-A: physical-layer ADS-B anti-spoofing (`scripts/adsb_fingerprint.py`)
+## Exploratory direction A: physical-layer ADS-B anti-spoofing (`scripts/adsb_fingerprint.py`)
 
 ADS-B has no authentication; spoof detection is the goal of a decode-only spoofing approach that only has the decoded bits. From the coherent IQ, two features a ground spoofer can't fake:
 - CARRIER fingerprint (transponder crystal offset): 47 aircraft stable, 224 kHz fleet spread. Spoof ROC (genuine vs relabelled-ID) AUC=0.865 -- MODERATE only: fleet clusters near centre + collisions fatten the genuine tail, so at 1% false-alarm just 17% of naive spoofers caught. Catches gross hardware mismatches, not a careful spoofer claiming a central-offset aircraft.
 - AoA-CONSISTENCY (decisive): a real aircraft's measured inter-channel phase tracks its CLAIMED position geometry; median corr 0.97, 25/34 planes >0.8 (e.g. a6ed7f sweeps ~6000 deg of phase across its pass, r=1.00). A fixed ground spoofer radiates ONE bearing -> constant phase -> r~0 while its faked position moves. Unspoofable without the spoofer fielding its own phased array to physically recreate the trajectory.
 `figures/fingerprint_antispoof.png`. Verdict: carrier = weak-ish screen, AoA-consistency = strong authenticator. Next: D (passive bistatic radar), then B (radio camera), C (reflector).
 
-## 2026-12-16 — CRAZY-D: passive bistatic radar (cross-ambiguity on an ADS-B illuminator)
+## Exploratory direction D: passive bistatic radar (cross-ambiguity on an ADS-B illuminator)
 
 Used a strong isolated ADS-B burst as an illuminator of opportunity; formed the cross-ambiguity function CAF(tau,fd)=sum surv*conj(ref shifted)*exp(-j2pi fd t) (rx1 ref -> rx2 surv), tau in bistatic extra-range, fd Doppler. `figures/bistatic_caf.png`.
 - WORKS: direct path (illuminator aircraft) cleanly detected at tau=0, fd=+1350 Hz; bearing available from the two channels. The passive-radar processing core is demonstrated on 1090 MHz.
 - HONEST NEGATIVE on echoes: a -6.5 dB "return" at tau=7 samples was verified to be the ADS-B waveform's OWN autocorrelation sidelobe (auto-corr at tau=7 = -6.8 dB, identical). ADS-B's peak ambiguity sidelobe is -4.7 dB (preamble + regular PPM structure) -> any echo within ~5 km is masked; plus 125 m/sample range resolution (2.4 MHz BW) and weak RCS/r^2 returns.
 VERDICT: passive-radar PRINCIPLE demonstrated, but ADS-B is a POOR illuminator (pulsed/structured -> bad ambiguity). This is exactly why real passive radar uses CONTINUOUS FM/TV illuminators -- which is what the MATLAB bistatic reference example and the FM-band captures are for. Echo detection would need a continuous illuminator or long coherent integration, not this capture.
 
-## 2026-12-16 — CRAZY-B & C
+## Exploratory directions B & C
 
 B (RADIO CAMERA, `figures/radio_camera.png`): per-message inter-channel phase -> aliased bearing comb (~23 ghosts/plane at 12 lambda); plotted vs time with ADS-B true bearings overlaid. True bearing lands on a comb line 64% of messages (vs ~37% chance) -> array genuinely measures bearing but 12 lambda ambiguity needs ADS-B/more elements to dealias. Honest about aliasing; visually shows real aircraft tracks emerging from the comb.
 
 C (RF SITE MAP, `figures/rf_sitemap.png`): high-SNR (peak>0.25) per-message coherence + rx2/rx1 amplitude vs aircraft azimuth (1312 msgs). Multipath (1-coherence) peaks toward ~0-10 deg (NORTH) -> reflector due north, INDEPENDENTLY confirming the deep-mining coherence-anomaly finding (different method). rx2-rx1 amplitude swings +5.5 dB @190 deg to -14 dB @50 deg = structural pattern/blockage asymmetry between the two antenna installs. Caveat: N bins are thin (traffic mostly W/SW). Did NOT geolocate the antenna via an external map (privacy); cross-check the site for a structure ~N.
 
-ALL FOUR CRAZY DIRECTIONS DONE (A anti-spoof, D bistatic, B radio-camera, C site-map). Scorecard: A AoA-consistency anti-spoof = decisive & novel; B radio camera = works, aliasing-limited; C reflector = located to ~N, cross-confirmed; D passive bistatic = processing works but ADS-B is a poor illuminator (negative w/ reason). A carrier-fingerprint = moderate (AUC 0.865). Doppler (earlier) = real at population level only.
+All four exploratory directions done (A anti-spoof, D bistatic, B radio-camera, C site-map). Scorecard: A AoA-consistency anti-spoof = decisive & novel; B radio camera = works, aliasing-limited; C reflector = located to ~N, cross-confirmed; D passive bistatic = processing works but ADS-B is a poor illuminator (negative w/ reason). A carrier-fingerprint = moderate (AUC 0.865). Doppler (earlier) = real at population level only.
 
-## 2026-12-16 — CRAZY-D redux: FM passive bistatic radar (make it work)
+## Exploratory direction D (redux): FM passive bistatic radar (make it work)
 
 Ran passive bistatic radar on the FM capture `ie497_hls_sdr_aoa/data/capture02.sink` (2-ch complex64, fs~12.53 MHz). Illuminator = strongest FM station at -4.10 MHz from center (~95.9 MHz). Chain: downconvert+decimate to 250 kHz -> ref=ch0, surv=ch1 -> ECA direct-path/clutter cancellation -> range-Doppler cross-ambiguity (2 s coherent x3 incoherent). `figures/fm_passive_radar.png`.
 - METHOD WORKS (big win over ADS-B illuminator): 63.5 dB direct-path/clutter suppression; clean range-Doppler map; NO illuminator-ambiguity disaster (FM ambiguity is good, unlike ADS-B's -4.7 dB sidelobes). The full passive-radar signal chain runs end to end.
@@ -267,52 +267,52 @@ Ran passive bistatic radar on the FM capture `ie497_hls_sdr_aoa/data/capture02.s
 - LIMITS (honest): (1) two CO-LOCATED omni antennas -- real passive radar needs a directional reference antenna toward the tower + a surveillance antenna toward the sky for clutter/direct rejection; (2) modest FM illumination + small-array sensitivity; (3) NO simultaneous ADS-B for the FM capture, so even a real target can't be verified. 
 VERDICT: FM is the RIGHT illuminator (vs ADS-B); infrastructure built & validated; aircraft detection needs a purpose-built capture (proper 2-antenna geometry + simultaneous ADS-B ground truth). Real step forward from "wrong illuminator", but an honest no-detection on this hobbyist capture.
 
-## 2026-12-16 — COMBINE: layered integrity monitor + an HONEST CORRECTION to A
+## COMBINE: layered integrity monitor + an HONEST CORRECTION to A
 
 Built `scripts/adsb_integrity.py` to FUSE the physical-layer checks (carrier fingerprint + AoA-consistency + amplitude-pattern) into one spoof detector, with a proper simulated spoofer (fixed ground bearing, faking a moving track) and a genuine-vs-spoof threat matrix. Doing this PROPERLY corrected an overclaim from the A writeup:
 - A claimed AoA-consistency is a "decisive" anti-spoof (showed genuine aircraft track their claimed geometry at r=0.97). The TRACKING is real, but A never simulated a spoofer. When you do: at 12 lambda the GENUINE phase residual is already ~74 deg (aliasing+multipath), vs ~104 deg for a static spoofer faking a moving track -> MODEST margin. AoA-consistency alone catches only ~12-36% of static-bearing spoofers at low false-alarm (and only for aircraft that traverse bearing). My earlier m_un=p+wrap(dphi-p) "correlation" was invalid -- it is constructed to follow p, so it is high for a spoofer too; the valid statistic is the wrapped-phase residual RMS.
 - Carrier fingerprint: catches ~67% of NAIVE spoofers (wrong carrier), 0% of carrier-CALIBRATED ones.
 - Combined (>=1 check, ~8% FA): naive spoofer ~71% caught; carrier-calibrated ~17% (36% if the faked track moves); RESIDUAL HOLE = calibrated spoofer faking a near-overhead non-moving track escapes all physical checks here.
-HONEST VERDICT: the layered monitor is a real defense-in-depth framework and does something no decode-only group can, but it RAISES THE BAR rather than solving spoofing; the AoA margin is limited by 12 lambda aliasing noise. To make it strong: shorter baseline (cleaner per-msg bearing) or more independent features (timing, absolute power, multipath signature). `figures/integrity_fusion.png` (NOTE: panel-1 subtitle "AoA kills the calibrated one" overstates -- AoA only ~17%; the figure's framing is more optimistic than the numbers).
+HONEST VERDICT: the layered monitor is a real defense-in-depth framework and does something decode-only pipelines can't, but it RAISES THE BAR rather than solving spoofing; the AoA margin is limited by 12 lambda aliasing noise. To make it strong: shorter baseline (cleaner per-msg bearing) or more independent features (timing, absolute power, multipath signature). `figures/integrity_fusion.png` (NOTE: panel-1 subtitle "AoA kills the calibrated one" overstates -- AoA only ~17%; the figure's framing is more optimistic than the numbers).
 
-## 2026-12-16 — Anti-spoof REDEEMED via von Mises GLRT + figures fixed
+## Anti-spoof REDEEMED via von Mises GLRT + figures fixed
 
 Fixed the two overstated figure titles (`fingerprint_antispoof.png`: "decisive"->honest "real tracking, modest spoof margin"; `integrity_fusion.png`: rebuilt, see below).
 
 Key point: the weak anti-spoof (~17%) used the WRONG statistic -- wrapped-residual RMS measures goodness-of-fit to H0 (genuine) only and throws away H1 (static spoofer). Implemented the coherence-weighted **von Mises GLRT** (`scripts/adsb_integrity.py`):
   Lambda = |sum_k kap_k e^{j(dphi_k - p_k)}|  -  |sum_k kap_k e^{j dphi_k}|,  kap_k = coh^2/(1-coh^2)
   (term1 = alignment with CLAIMED track; term2 = alignment with a STATIC source; Lambda>0 genuine, <0 spoofer).
-RESULT (24 tracks, vs a carrier-CALIBRATED spoofer that defeats carrier fingerprinting): AoA detection **AUC 0.717 (old RMS) -> 0.974 (GLRT)**. Combined (GLRT OR carrier) catches 100% of naive and **92% of carrier-calibrated** spoofers; **100% of the geometrically-identifiable** tracks. Residual hole now ANALYTIC: near-overhead/radial tracks (identifiability I_track = 1 - |sum kap e^{jp}|/sum kap < 0.5; 3/24 here) -> genuine & spoofer Lambda both ~0. This REDEEMS Finding 13/18: AoA-consistency IS a strong anti-spoof with the right (likelihood-ratio) statistic; my earlier "modest ~17%" was a detector-design error, not a fundamental limit. Honest caveat: spoofer modeled as a single static/slow source; a coordinated multi-transmitter or fast-vehicle spoofer needs the moving-source GLRT variant (max over slow angular rate). `figures/integrity_fusion.png` rebuilt (GLRT hist / ROC / blind-zone).
+RESULT (24 tracks, vs a carrier-CALIBRATED spoofer that defeats carrier fingerprinting): AoA detection **AUC 0.717 (old RMS) -> 0.974 (GLRT)**. Combined (GLRT OR carrier) catches 100% of naive and **92% of carrier-calibrated** spoofers; **100% of the geometrically-identifiable** tracks. Residual hole now ANALYTIC: near-overhead/radial tracks (identifiability I_track = 1 - |sum kap e^{jp}|/sum kap < 0.5; 3/24 here) -> genuine & spoofer Lambda both ~0. This REDEEMS the earlier weak anti-spoof result: AoA-consistency IS a strong anti-spoof with the right (likelihood-ratio) statistic; the earlier "modest ~17%" was a detector-design error, not a fundamental limit. Honest caveat: spoofer modeled as a single static/slow source; a coordinated multi-transmitter or fast-vehicle spoofer needs the moving-source GLRT variant (max over slow angular rate). `figures/integrity_fusion.png` rebuilt (GLRT hist / ROC / blind-zone).
 
-## 2026-12-16 — EXPERIMENT A: complex-weight collision separation (GEVD mechanism), VERIFIED
+## EXPERIMENT A: complex-weight collision separation (GEVD mechanism), VERIFIED
 
 `scripts/adsb_separation.py`. Mechanism: a phase-only (unit-modulus) beamformer can't null an interferer the two antennas see at DIFFERENT amplitude (rho!=1); the 17 dB azimuth pattern (Finding 11a) means rho is usually far from 1 -> that, not just multipath, caps Finding-11b at ~8 dB.
 - MECHANISM (64 strong msgs, Dec-8): amplitude imbalance rho=|x2/x1| median 0.39 (10-90% ~0.14-1.0). Per-message interferer null depth: phase-only MEDIAN -3.6 dB (actually AMPLIFIES when rho<<1!) -> COMPLEX weight (w=h, matches amp+phase) +12.1 dB. **+16 dB gain**, bigger than the ~8 dB estimate (rho more extreme here). 77% of bearings have >3 dB imbalance.
 - REAL RECOVERY (15 s, in-place): single-channel union 2037 DF17; phase-only scan (|w|=1, 8 dirs) recovers +586 collision-masked messages; COMPLEX scan (rho x phase, 40) recovers **+915 (1.56x)**, of which **329 phase-only misses entirely**. All in-place on the real capture (no synthetic/context issues; dump1090 needs ~700 samples real pre-context so snippet-spliced synthetic collisions don't decode -- confirmed).
 VERDICT: moving phase-only -> complex-weight spatial separation recovers ~1.6x more overlapping ADS-B, and explains+fixes the Finding-11b 8 dB cap. Strongest single upgrade to the beamforming result; directly actionable. `figures/collision_separation.png`. (Full 2x2 GEVD two-source unmix into both-decodable is the next step; blocked only by the pre-context decode quirk, solvable with in-place injection.)
 
-## 2026-12-16 — EXPERIMENT B: ADS-B-free 12-lambda de-aliasing — HONEST NEGATIVE (simple approach)
+## EXPERIMENT B: ADS-B-free 12-lambda de-aliasing — HONEST NEGATIVE (simple approach)
 
 `scripts/adsb_blind_bearing.py`. Learned the rx2/rx1 amplitude pattern + baseline on Dec-8, evaluated on Dec-14 with positions HIDDEN. Per message: generate the ~48 grating-lobe candidate azimuths from wrapped phase, score by amplitude-pattern match (emission), Viterbi over the track for temporal continuity.
 RESULT (1549 test msgs, median 48 candidates spaced ~7.5 deg): branch-selection accuracy (within 8 deg) = random 2.8% / amplitude-only 4.3% / **amplitude+continuity 6.0%**; median bearing error 54 deg. Barely beats random.
 WHY IT FAILS: 48 candidates too dense; the amplitude pattern (17 dB swing but NON-monotonic, 3.3 dB residual, same ratio at 2 azimuths) only localizes to +/-30-45 deg = ~10 candidates, not 1; el~0 approximation adds error for higher-elevation aircraft. Confirms the expected difficulty: adjacent branches differ only ~0.79 deg across the 2.4 MHz band.
 NEXT (untried, the promising path): a KINEMATIC RTK-style search -- ONE integer cycle offset m per trajectory under a constant-velocity model (known baro-altitude from DF0/DF4), 1D integer search where wrong m violates trajectory curvature + the amplitude curve. Far more constrained than per-message amplitude. `figures/blind_bearing.png` (title corrected to NEGATIVE).
 
-## 2026-12-16 — EXPERIMENT C (feasibility): RX3 is NOT dead — reverses the earlier dismissal
+## EXPERIMENT C (feasibility): RX3 is NOT dead — reverses the earlier dismissal
 
 A second look at writing off RX_RTLSDR1 (the independent non-coherent dongle). Feasibility check (first 40 s, RX3 decoded as UC8/cu8 @ 2.4 MSPS, 288 s, same session):
 - RX3 decodes 579 DF17 / 18 aircraft (less sensitive than rx1's 2729/66) but shares the session: **16 common aircraft, 264 identical (same-112-bit) messages** = plenty of shared timing-reference bursts.
 - RX3<->rx1 timestamp offset is a STABLE CONSTANT (median -840938 samples = fixed file-start difference) with **IQR only ~118 samples (~49 us)** -> the sample clocks are matchable (little relative drift over 40 s). (The -128493 ppm "drift" is a polyfit artifact from duplicate-hex timestamp outliers, not real.)
 VERDICT: RX3 timing-matchable; Finding-2's "unusable" was premature (that was about raw carrier COHERENCE, which is still killed by the +2053 Hz free-running LO). The next build: per-common-burst cross-ambiguity to estimate the relative clock+LO state, RTS/Kalman smooth it over the ~2 ms-spaced bursts, and test whether carrier phase can be predicted for held-out aircraft over ms gaps -> if yes, a software-synced 3-element array (azimuth+elevation). Not yet built.
 
-## 2026-12-16 — EXPERIMENT B, strong version (kinematic): still NEGATIVE, but diagnoses the real limit
+## EXPERIMENT B, strong version (kinematic): still NEGATIVE, but diagnoses the real limit
 
 Follow-up on B. Tested the stronger kinematic approach. Feasibility first: true geometric phase steps <180 deg between consecutive messages ~100% of the time (phase IS unwrappable), and naive cumulative unwrap tracks true geometry for 34% of aircraft (the rest fail from cycle slips due to 68 deg per-msg noise, NOT physics). So the 48-way per-message ambiguity collapses to ONE global offset.
 BUT the kinematic constant-velocity grid-fit (`scripts/adsb_kinematic.py`, 4-param E0/N0/vE/vN at known baro-height, circular phase score + amplitude tie-break) on Dec-14 (positions hidden): 5.8% within 10 deg vs 5.0% random, median err 126 deg, 5/35 aircraft solved well. Barely beats random.
 ROOT CAUSE (fundamental, not fixable by processing): after unwrapping, the GLOBAL offset / absolute branch can't be pinned -- grating lobes are ~7.5 deg apart but the amplitude cue only localizes to +/-30-45 deg, so ~5-6 grating candidates always survive inside the amplitude window. The 17 dB amplitude pattern is too COARSE relative to the 23-fold aliasing.
 VERDICT: ADS-B-free bearing at 12 lambda / 2 elements / 1 frequency is gated on SPATIAL DIVERSITY, not processing. The unlock = a 3rd element (Experiment C / RX3) or a shorter baseline, which breaks the grating tie. B and C are the same problem. `figures/kinematic_bearing.png`.
 
-## 2026-12-16 — EXPERIMENT C (full): RX3 within-burst coherence PROVEN; across-burst phase-lock = open
+## EXPERIMENT C (full): RX3 within-burst coherence PROVEN; across-burst phase-lock = open
 
 Foundational test (45 s, 289 common DF17 across RX3/rx1; 31 cleanly measured): matched common bursts, envelope-aligned waveforms, estimated per-burst LO offset, derotated, measured inter-receiver coherence.
 - RX3-rx1 LO offset: noisy per-burst (median 3930 Hz, wide IQR -- kHz carrier estimator + collisions), but derotation IMPROVES coherence 0.73 -> 0.81, confirming a real correctable offset.
@@ -320,27 +320,27 @@ Foundational test (45 s, 289 common DF17 across RX3/rx1; 31 cleanly measured): m
 - OPEN (the barrier): using RX3 for AoA needs its ABSOLUTE LO phase per burst, which is random (free-running). Common DF17 refs are ~0.15 s apart; 2 kHz LO wraps ~300x between them -> phase can't be interpolated. Needs DENSE (~2 ms) refs from ALL Mode-S preambles (not just decoded DF17) + a Kalman/RTS phase tracker. Not built; whether the oscillator phase-noise stays <90 deg over 2 ms is the decisive untested question (within-burst 0.81 over 120 us -> ~35 deg RMS; extrapolating as sqrt(t) to 2 ms gives ~140 deg, MARGINAL -> needs the actual measurement with dense refs).
 VERDICT: C is a real PARTIAL success -- RX3 proven coherent-capable (big step past "dead"), but the full 3-element AoA needs the dense-reference LO tracker, which is the next build and genuinely uncertain. Also note: a working RX3 is exactly what would break the Experiment-B grating ambiguity.
 
-## 2026-12-16 — EXPERIMENT C (full Kalman): RX3 LOCKABLE -- 3-element array feasible (earlier pessimism WRONG)
+## EXPERIMENT C (full Kalman): RX3 LOCKABLE -- 3-element array feasible (earlier pessimism WRONG)
 
-Decisive LO-trackability test (60 s, 51 high-coh common bursts, median gap 746 ms): searched LO frequency for across-burst phase coherence |sum w e^{j(phi-2pi f t)}|. Found a SHARP peak: C=0.44 at a well-defined LO freq, vs chance 0.12 (99th pct 0.29) -> the inter-receiver phase IS a trackable LO ramp even over 0.7 s gaps. My earlier "~140 deg over 2 ms, marginal" estimate was WRONG.
+Decisive LO-trackability test (60 s, 51 high-coh common bursts, median gap 746 ms): searched LO frequency for across-burst phase coherence |sum w e^{j(phi-2pi f t)}|. Found a SHARP peak: C=0.44 at a well-defined LO freq, vs chance 0.12 (99th pct 0.29) -> the inter-receiver phase IS a trackable LO ramp even over 0.7 s gaps. The earlier "~140 deg over 2 ms, marginal" estimate was incorrect.
 Joint fit (41 common bursts WITH positions): fit rx3 antenna baseline + LO freq to remove geometry -> lock coherence rises to **C=0.58** (residual phase scatter ~60 deg, comparable to the coherent pair's own ~74 deg per-msg noise). Recovered rx3 baseline ~(+6 E,+5 N) m but CLAMPED at the +-6 m grid edge -> true baseline larger; a wider search + time-varying Kalman (vs this single global LO) would improve C further.
-VERDICT: **RX3 is software-lockable to the coherent pair -> a 3-ELEMENT array is FEASIBLE.** This (a) fully reverses Finding-2's "unusable", (b) is the missing spatial diversity that breaks Experiment-B's grating ambiguity, (c) enables elevation (2-D AoA). Remaining to make it operational: wider baseline search + RTS/Kalman LO tracking (drift) + validation on held-out aircraft; the hard feasibility question is now answered YES. The push to go further was right.
+VERDICT: **RX3 is software-lockable to the coherent pair -> a 3-ELEMENT array is FEASIBLE.** This (a) fully reverses Finding-2's "unusable", (b) is the missing spatial diversity that breaks Experiment-B's grating ambiguity, (c) enables elevation (2-D AoA). Remaining to make it operational: wider baseline search + RTS/Kalman LO tracking (drift) + validation on held-out aircraft; the hard feasibility question is now answered YES.
 
-## 2026-12-16 — EXPERIMENT D: self-cal baseline CROSS-DATE validation (VALIDATED)
+## EXPERIMENT D: self-cal baseline CROSS-DATE validation (VALIDATED)
 
-`scripts/adsb_crossdate.py` (a cross-date validation check). Fit the self-cal baseline on Dec-8, FREEZE it, apply to Dec-14 with no geometry refit (per-aircraft offset only); compare to Dec-14's own fit.
+`scripts/adsb_crossdate.py` (a cross-date check). Fit the self-cal baseline on Dec-8, FREEZE it, apply to Dec-14 with no geometry refit (per-aircraft offset only); compare to Dec-14's own fit.
 - Dec-8 baseline: E=+3.4, N=-9.9, U=-0.7 ft. Dec-14 own: E=+3.3, N=-9.7, U=-0.1 ft.
 - **Horizontal baseline agrees to 0.1 ft (~3 cm) across the 6-day gap.** Frozen Dec-8 baseline applied to Dec-14: phase-resid 73 deg (vs 72 own), AoA 1.41 deg (vs 1.37 own) -- essentially identical.
 VERDICT: VALIDATED -- the self-cal recovers REAL, REPRODUCIBLE hardware geometry (horizontal to 0.1 ft cross-session), not per-recording overfit. This validates across dates without refitting. Soft spot (honest): the VERTICAL offset differs 0.6 ft between sessions (dU is weakly constrained) -- the term to flag for physical verification; the +0.6 ft vertical should be treated as uncertain. Other D items (empirical-pulse SIC) not run.
 
-## 2026-12-16 — EXPERIMENT C (operational): held-out test FAILS -> corrects the earlier C "win"
+## EXPERIMENT C (operational): held-out test FAILS -> corrects the earlier C "win"
 
 Built the operational lock with HELD-OUT validation (`scripts/adsb_rx3_lock.py`): fit RX3 baseline + LO(f0,fdot) + hw on 70% of common bursts, PREDICT the phase of the held-out 30% (120 s, 63 common bursts).
 RESULT: train phase-prediction 65 deg -> **HELD-OUT 96 deg**; predicted vs measured held-out phases are UNCORRELATED (error histogram ~uniform +/-150 deg). VERDICT: the lock does NOT generalize -- it OVERFITS.
 This CORRECTS the earlier "C=0.58 -> lockable/feasible" claim: that C was an IN-SAMPLE fit. The operational (held-out) test is the truth, and it fails. ROOT CAUSE: common DF17 bursts are ~0.5-1/s (0.7-2 s gaps); the 2 kHz LO advances ~1000+ cycles per gap -> the LO frequency is ALIASED (aliases spaced ~1.4 Hz), so many (baseline, LO) solutions fit the training bursts equally and the chosen one is arbitrary -> no generalization. More sparse bursts won't fix aliasing.
-HONEST STATUS of RX3: within-burst coherence 0.81 is real (RX3 coherent over 120 us); but it CANNOT be operationally phase-locked with the sparse common-DF17 references. The candidate fix -- DENSE references from ALL Mode-S preambles (~491/s, 2 ms gaps, aliases spaced ~500 Hz = unambiguous) -- is REQUIRED and remains UNTESTED; whether it works hinges on oscillator phase noise staying <90 deg over 2 ms (within-burst 0.81 over 120 us extrapolates to ~marginal). So the 3-element array is NOT demonstrated; the honest next step is the dense-reference tracker. `figures/rx3_operational_lock.png` (title states the FAIL/overfit verdict).
+HONEST STATUS of RX3: within-burst coherence 0.81 is real (RX3 coherent over 120 us); but it CANNOT be operationally phase-locked with the sparse common-DF17 references. The fix -- DENSE references from ALL Mode-S preambles (~491/s, 2 ms gaps, aliases spaced ~500 Hz = unambiguous) -- is REQUIRED and remains UNTESTED; whether it works hinges on oscillator phase noise staying <90 deg over 2 ms (within-burst 0.81 over 120 us extrapolates to ~marginal). So the 3-element array is NOT demonstrated; the honest next step is the dense-reference tracker. `figures/rx3_operational_lock.png` (title states the FAIL/overfit verdict).
 
-## 2026-12-16 — EXPERIMENT C (dense-reference tracker): CONFIRMED NEGATIVE (verified 2 methods x 4 seeds + first-principles)
+## EXPERIMENT C (dense-reference tracker): CONFIRMED NEGATIVE (verified 2 methods x 4 seeds + first-principles)
 
 Built the dense-reference tracker. Detected ALL Mode-S preambles via envelope-template correlation (rx1 2640/s, rx3 8800/s), time-matched across receivers -> 3103 matched bursts (103/s, 5.8 ms gaps, 15x denser than the 7/s common DF17). Measured per-burst LO offset from the cross-signal frequency carrier_rx3-carrier_rx1 (GEOMETRY-FREE: aircraft carrier + Doppler cancel). This gave the CORRECT LO offset median +2085 Hz (matches the original +2053 finding; proves the earlier sparse fits at -5307/-4654 Hz were ALIASED artifacts).
 HELD-OUT TEST: integrate the dense f_LO track -> cumulative LO phase; predict held-out DF17 anchor phases. Result: train 52 deg -> **HELD-OUT 94-105 deg across 4 seeds** (sparse method 96; random ~104). NO improvement -> NOT lockable.

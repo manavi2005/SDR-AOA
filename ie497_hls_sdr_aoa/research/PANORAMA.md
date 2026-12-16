@@ -110,7 +110,7 @@ band's inter-channel coherence, `depth = -10*log10(1 - |gamma|^2)`. The script h
   collapses** across the whole capture — the method works and the target's misbehavior is specific
   to that carrier, not a broken metric.
 
-**The honest negative (verified by an adversarial pass, which overturned the first draft).** At
+**The honest negative (verified on careful re-analysis, which corrected an earlier draft).** At
 ~51% of time points the ~96.0 MHz carrier's band-aggregate coherence drops below 0.7; the single
 null falls to ~0.6 dB and even the richest per-bin weight reaches only ~2.4 dB, so one null cannot
 clean the band there. But this is **not** evidence of a hidden emitter or even a resolved second

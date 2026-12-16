@@ -1,1 +1,9 @@
 .DS_Store
+
+# Large / sensitive capture data — keep on disk, never in git history
+data/*.dat
+data/*.tar
+data/*.tar.*
+data/*.mp4
+data/*.sink
+data/*android*.csv

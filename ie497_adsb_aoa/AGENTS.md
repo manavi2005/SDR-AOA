@@ -1,4 +1,4 @@
-# AGENTS.md — orientation for AI assistants
+# AGENTS.md — orientation for contributors
 
 Coherent two-channel **1090 MHz ADS-B angle-of-arrival**. Sibling of the continuous-FM project in
 `../ie497_hls_sdr_aoa`; this one applies inter-antenna-phase AoA to **intermittent aircraft bursts**,
