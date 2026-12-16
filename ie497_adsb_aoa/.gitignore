@@ -1,0 +1,15 @@
+.DS_Store
+__pycache__/
+*.pyc
+
+# Raw captures and large media (kept on disk, not in git)
+data/
+*.dat
+*.tar
+*.tar.*
+*.sink
+*.mp4
+
+# Generated visualization output
+demo/
+*.html
