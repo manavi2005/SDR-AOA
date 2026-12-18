@@ -96,5 +96,9 @@ set_target_properties(analyze_gr_sink_phase PROPERTIES RUNTIME_OUTPUT_DIRECTORY 
 add_executable(analyze_multistation_aoa src/analyze_multistation_aoa.cpp src/fft.cpp)
 target_include_directories(analyze_multistation_aoa PRIVATE src hls)
 
+# Geographic software-in-the-loop AoA simulation (position + angle flags)
+add_executable(geographic_sil_simulation src/geographic_sil_simulation.cpp)
+target_include_directories(geographic_sil_simulation PRIVATE src hls)
+
 # Include directory for HLS headers
 include_directories(hls)
