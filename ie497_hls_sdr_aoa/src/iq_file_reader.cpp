@@ -31,3 +31,40 @@ std::vector<std::complex<float>> read_rtlsdr_iq_u8(const std::string& filename, 
 
     return iq_data;
 }
+
+TwoChannelIq read_float32_two_channel(const std::string& filename) {
+    std::ifstream file(filename, std::ios::binary);
+
+    if (!file) {
+        throw std::runtime_error("Failed to open file: " + filename);
+    }
+
+    std::vector<float> buffer;
+    float value;
+
+    while (file.read(reinterpret_cast<char*>(&value), sizeof(float))) {
+        buffer.push_back(value);
+    }
+
+    if (!file.eof()) {
+        throw std::runtime_error("Error reading IQ file");
+    }
+
+    if (buffer.size() % 4 != 0) {
+        throw std::runtime_error("Invalid two-channel IQ file size");
+    }
+
+    TwoChannelIq result;
+
+    const std::size_t ns = buffer.size() / 4;
+
+    result.ch1.reserve(ns);
+    result.ch2.reserve(ns);
+
+    for (std::size_t i = 0; i < buffer.size(); i += 4) {
+        result.ch1.emplace_back(buffer[i], buffer[i + 1]);
+        result.ch2.emplace_back(buffer[i + 2], buffer[i + 3]);
+    }
+
+    return result;
+}
