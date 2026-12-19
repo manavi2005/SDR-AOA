@@ -97,7 +97,12 @@ add_executable(analyze_multistation_aoa src/analyze_multistation_aoa.cpp src/fft
 target_include_directories(analyze_multistation_aoa PRIVATE src hls)
 
 # Geographic software-in-the-loop AoA simulation (position + angle flags)
-add_executable(geographic_sil_simulation src/geographic_sil_simulation.cpp)
+add_executable(geographic_sil_simulation
+    src/geographic_sil_simulation.cpp
+    src/fm_stations.cpp
+    src/plane_waves.cpp
+    src/sil_receiver.cpp
+)
 target_include_directories(geographic_sil_simulation PRIVATE src hls)
 
 # Include directory for HLS headers
