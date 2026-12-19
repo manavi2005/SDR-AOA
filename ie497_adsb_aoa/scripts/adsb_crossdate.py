@@ -3,8 +3,7 @@
 adsb_crossdate.py -- validate the self-calibrated antenna baseline ACROSS recording sessions.
 Fit the geometry (dE,dN,dU) on Dec-8, FREEZE it, apply to Dec-14 without refitting, and measure
 bearing accuracy. If a Dec-8-fit baseline predicts Dec-14 bearings as well as Dec-14's own fit,
-the self-cal is recovering real hardware geometry (not per-recording overfit).
-SC16Q11, 2.4 MSPS.
+the self-cal is recovering real hardware geometry (not per-recording overfit). SC16Q11, 2.4 MSPS.
 """
 import os, sys
 import numpy as np

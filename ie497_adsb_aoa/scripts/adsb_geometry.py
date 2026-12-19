@@ -243,8 +243,8 @@ def main():
 
     # ---------- Exp 5: shared 3-D baseline + PER-AIRCRAFT offset ----------
     # Geometry (dE,dN,dU) is shared across aircraft; each aircraft gets its own phase offset
-    # (a nuisance that absorbs the per-emitter cycle ambiguity of the ~12*lambda baseline), exactly
-    # fit a per-aircraft offset. The geometry is then constrained by the SHAPE of
+    # (a nuisance that absorbs the per-emitter cycle ambiguity of the ~12*lambda baseline).
+    # The geometry is then constrained by the SHAPE of
     # phase-vs-bearing WITHIN each track, not its constant.
     k = 2 * np.pi / LAM
     onehot = np.zeros((len(az), nac)); onehot[np.arange(len(az)), idx_all] = 1.0
