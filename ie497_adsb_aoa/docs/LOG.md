@@ -501,3 +501,99 @@ novel. Lesson (again): quote results against the strongest baseline, not the mos
 Limits: flips=0 counts only messages the MRC demod gets outright (no repair) -- a lower bound;
 the detector's own noise false-alarm rate is not converted to a phantom-per-second figure; the
 comparison is coherent-2ch (ours) vs incoherent-2ch (dump1090 union), which is the intended point.
+
+---
+
+## Collision / weak-signal / detection ablations — systematic closeout (2026-12-23)
+
+Ground-truthed, controlled closeout of the collision / weak-signal recovery line (the scripts the
+README references). Each result is from a fresh run on Dec-14 `rx1`/`rx2`; synthetic-sweep cells inject
+calibrated noise onto clean DF17 bursts with KNOWN bits (false CRC-pass tracked), real-data cells score
+against the fair 2-channel dump1090 `--fix-2bit` baseline with a seeded-ICAO gate (chance ~2^-48) and a
+shuffled-fingerprint false-discovery control.
+
+**1. Demod × combining ablation (`scripts/adsb_ablation.py`). Status: VERIFIED.**
+Four cells (single/MRC × noncoherent/coherent), ground-truth SNR sweep, 120 refs. 50%-recovery SNR:
+single-NC 12.18, single-coherent 11.22, MRC+NC 9.09, MRC+coherent 8.65 dB. Gains: coherent-over-NC
+(single) **+0.95 dB**, spatial-MRC-over-single (NC) **+3.09 dB**, full stack single-NC → MRC-coherent
+**+3.52 dB**. Temporal-coherent demod and spatial MRC are **partly complementary, not additive**:
+predicted (coherent)+(spatial) = +4.04 dB vs measured +3.52 dB. At 9 dB SNR, cell-4 recovers 9 bursts
+NONE of cells 1–3 get; coherent adds +11 unique over spatial-only; spatial-only vs temporal-only =
+41 vs 4 (spatial MRC is the dominant lever, coherent adds a modest complementary set). Coherent demod
+costs ~8 ms/burst vs 0.4 ms NC; the MRC combine is ~free (+0.02 ms). 0 false CRC-pass in all cells.
+`figures/ablation_coherent_spatial.png`.
+
+**2. Collision ablation — victim under interferer (`scripts/adsb_collision.py`). Status: VERIFIED
+(genie-aided upper bound).** The sharp test: for a co-channel COLLISION (not thermal noise) the spatial
+tool is NULLING, not MRC. Two real aircraft overlaid at controlled ISR; decode the (known-bit) victim.
+At ISR +9 dB (victim weaker): single-NC 0/120, single-coherent 0/120, NULL+NC 8/120, NULL+coherent
+10/120, MRC+NC 1/120. So MRC does NOT defeat a co-channel interferer (as predicted), temporal coherent
+demod adds ~nothing for collisions (temporal-only vs spatial-null: 0 unique vs 8), and **spatial
+nulling is the only tool that recovers the victim** (null+coherent marginally best). Null weight is the
+interferer's genie-true 2-channel signature (upper bound; blind estimation is worse — stated). False
+CRC-pass: single-NC 435, MRC-NC 304 (no interference defense), null cells 0. `figures/collision_ablation.png`.
+
+**3. Decision-directed 2-channel SIC vs the blind-nulling wall (`scripts/adsb_sic2chan.py`). Status:
+VERIFIED (positive control).** The collision ablation localized the limiter to BLIND nulling. Once the
+dominant decodes we know its bits, so reconstruct its waveform and cancel it on BOTH channels (SIC),
+leaving the victim on both channels for MRC. Synthetic masked victim, 58 refs, at ISR 0 dB:
+blind-null **0**, genie-null (true signature, upper bound) **34**, SIC-scalar 14, **SIC-FIR 17**,
+SIC-block 7, perfect-cancel 57. So decision-directed SIC-FIR **beats the blind-nulling wall** (17 vs ~0),
+approaching the genie-null bound, with perfect-cancel (57/58) showing the ceiling. `figures/sic_2channel.png`.
+
+**4. Carrier-prediction front-end (`scripts/adsb_carriertrack.py`). Status: VERIFIED (held-out,
+leakage-safe).** 8349 DF17 in 120 s, 7925 clean aligned, 53 aircraft with ≥12 clean frames. Leave-one-out
+held-out carrier-prediction |error| (median / 95th): static 120/660, causal 103/711, bidirectional
+**84**/689, doppler 95/580 Hz. The clean-frame carrier floor is ~120 Hz; a bidirectional (or
+Doppler-aware) predictor improves on static by **+36 Hz** (resp. +25 Hz), recovering part of the
+Doppler/drift component. This is the stable-fingerprint front-end that seeds predicted-frequency
+detection. `figures/carrier_tracking.png`.
+
+**5. Fingerprint-aided detection (`scripts/adsb_fpdetect.py`). Status: VERIFIED (detection only).**
+CFAR-fair comparison (blind max-over-400-bins vs fingerprint single-known-bin, both calibrated to the
+same Pfa=1e-3 on noise-only). Fingerprint detection gives **+3.1 dB** at the 50% threshold (it recovers
+the blind detector's CFAR search loss). In a co-temporal masking test (interferer +10 dB, full overlap)
+the blind single-peak detector finds the masked victim 0% of the time at 40–280 kHz carrier separation,
+while a fingerprint-seeded detector finds it ~99–100%. HONEST SCOPE: this is DETECTION only — "fp
+det+decode" stays ~0 until +8 dB and reaches only 0.68 at +12 dB, i.e. the fingerprint FLAGS masked
+frames but decoding an interferer-dominated victim still needs spatial nulling (consistent with #2/#3).
+`figures/fingerprint_detection.png`.
+
+**6. Full multipass recovery on real data (`scripts/adsb_multipass.py`). Status: NEGATIVE (real data;
+positive control confirms the mechanism).** The full pipeline fingerprint → predicted carrier →
+masked-signal detection → spatial null → coherent demod, scored to the strict seeded-gate standard.
+Positive control reproduces (ISR 0: blind-null 0/58, genie-null 34/58). On the REAL Dec-14 capture:
+207 candidates with a dominant flips=0 decode, 52843 masked opportunities (12 decoded some valid DF17);
+**M3 fingerprint+null masked recoveries NEW vs baseline = 0** (shuffled-fingerprint control 0; search-tier
+E[FP] ~9e-10), blind-MRC (M1) NEW = 1. So the genie-aided masked recovery does NOT translate to real
+data: blind nulling (signature estimated from the collided burst) fails. `figures/multipass_recovery.png`.
+
+**7. Decision-directed SIC on real data (`scripts/adsb_mp_sic.py`). Status: NEGATIVE (real-data payoff).**
+SIC-FIR beat blind-nulling in the synthetic control (#3), so the real-data test: at each dump1090-decoded
+strong burst, reconstruct+cancel it on both channels with a per-channel FIR, MRC the residual, search
+each active aircraft's predicted carrier for a masked victim (seeded gate, not-in-baseline). Result:
+110750 masked opportunities (3 decoded any valid DF17), **SIC-FIR masked recoveries NEW vs baseline = 0**
+(shuffled-fingerprint control 0). So despite beating the blind-nulling wall in simulation, decision-directed
+SIC recovers **no genuinely-new** masked DF17 on the real dense capture — dump1090's own capture effect
+already decodes through most collisions, and real blind cancellation falls short of the genie bound.
+
+**8. Dropout-tail gap-fill (`scripts/adsb_gapfill.py`). Status: VERIFIED (small, aircraft-specific).**
+The one place frame recovery adds real information: an INTERIOR gap = an aircraft decoded by the
+baseline BEFORE and AFTER a long silence (in range the whole time, just undecoded — not superseded by
+redundancy). Baseline 19613 DF17 / 127 aircraft; probing the top 12 interior gaps (> 30 s), a
+carrier-pruned weak search at each aircraft's fingerprint (from ~9000 carrier-pruned candidates)
+recovers **53 flips=0 DF17 (seeded ICAO, not in baseline; shuffled-carrier control 0)**. The recoveries
+concentrate in one strong, stable-carrier aircraft (a0b659, −28 kHz ± 2 kHz: 52 of 53 across two gaps,
+25 position-continuous). This WORKS where masked recovery (#6/#7) fails because gap frames are FADED,
+not masked by a stronger co-channel signal — a weak-signal search, not a collision problem.
+`figures/dropout_tail_fill.png`.
+
+**Arc conclusion.** The bankable collision / weak-signal gains are the **complex-weight spatial
+separation** (`adsb_separation.py`, +16 dB / 1.56×) and **coherent MRC** (`adsb_softdecode.py` /
+`adsb_weakframe.py`, ~4.5–5 dB / +196 real DF17). Deeper MASKED-victim recovery — fingerprint-guided
+detection, blind nulling, decision-directed SIC — is real and understood in controlled/genie-aided
+settings (#1–#5) but adds **0 new messages on real data** (#6–#7): the limiter is blind co-channel
+signature estimation at this baseline/rate, not detection or demod. The one real-data positive is the
+DROPOUT-TAIL (#8): during an aircraft's own coverage gap its FADED (not masked) frames are recoverable
+(53 validated). Detection and demod axes are partly complementary (#1); for collisions specifically,
+spatial nulling is the only lever (#2).
