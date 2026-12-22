@@ -218,7 +218,7 @@ Ran an 8-angle parallel mining pass on the coherent capture. Then independently 
 
 **NOT reproduced -- Doppler-from-carrier.** An initial pass reported per-aircraft carrier offset tracks ADS-B radial velocity (abf09e detrended r=0.30, p<1e-4; fleet slope ~1). An independent re-check (coherence+MAD gated) got abf09e r_det=-0.11 p=0.27, a6ed7f -0.005, a05e02 +0.07 -- all null. My per-message carrier scatter is ~2-3 kHz vs the ~0.6 kHz Doppler, so the estimator can't see it. Downgrading Doppler to a PROMISING LEAD needing a better carrier estimator -- NOT a confirmed result. (The fixed per-transponder fingerprint, -27.8..+196 kHz, is solid independent of this.)
 
-**Other measured-solid findings (well-evidenced, not each independently re-verified):** directional frequency-selective multipath fingerprinting a reflector ~N of the antenna (ripple 37deg N vs 11deg SW, range/el-controlled); rx2/rx1 amplitude ratio swings ~17 dB with azimuth (r=-0.86, 40 aircraft) = an amplitude-only bearing cue; the "quiet" 95.5% of the band holds a coherent 74.192 kHz spur comb + a +-319 kHz pair usable as a free inter-channel phase reference; ADS-B is only ~13-17% of 1090 traffic (TCAS DF0 dominates 270-370/s); 23 ns coherent inter-channel preamble timing from 2.4 MSPS (1/18 sample); envelope-TDOA can't do AoA here (geom delay 11ns < 23ns noise) -> carrier-phase is the only AoA path; ICAO 39d2a3 broadcasts ident+status 282 s but NEVER position/velocity (suppressed position); pulse SHAPE is a null fingerprint at 2.4 MSPS but transmitter phase-noise separates aircraft (3.9-26 deg) and A0B659 shows a repeatable +5 kHz intra-burst chirp.
+**Other measured-solid findings (well-evidenced, not each independently re-verified):** directional frequency-selective multipath fingerprinting a reflector ~N of the antenna (ripple 37deg N vs 11deg SW, range/el-controlled); rx2/rx1 amplitude ratio swings ~17 dB with azimuth (r=-0.86, 40 aircraft) = an amplitude-only bearing cue; the "quiet" 95.5% of the band holds a coherent 74.192 kHz spur comb + a +-319 kHz pair usable as a free inter-channel phase reference; ADS-B is only ~13-17% of 1090 traffic (TCAS DF0 dominates 270-370/s); ~59-65 ns coherent inter-channel preamble-timing repeatability at 2.4 MSPS (~1/7 sample; corrected 2026-12-19 from a mis-stated "23 ns / 1/18 sample" -- a sample->us unit error that understated it ~2.4x); envelope-TDOA can't do AoA here (geom delay 11ns << ~59-65ns timing noise -- the conclusion only strengthens) -> carrier-phase is the only AoA path; ICAO 39d2a3 broadcasts ident+status 282 s but NEVER position/velocity (suppressed position); pulse SHAPE is a null fingerprint at 2.4 MSPS but transmitter phase-noise separates aircraft (3.9-26 deg) and A0B659 shows a repeatable +5 kHz intra-burst chirp.
 
 ## Doppler: four metrics, honest verdict
 
@@ -346,3 +346,158 @@ Built the dense-reference tracker. Detected ALL Mode-S preambles via envelope-te
 HELD-OUT TEST: integrate the dense f_LO track -> cumulative LO phase; predict held-out DF17 anchor phases. Result: train 52 deg -> **HELD-OUT 94-105 deg across 4 seeds** (sparse method 96; random ~104). NO improvement -> NOT lockable.
 FIRST-PRINCIPLES CONFIRMATION: per-burst f_LO scatter ~2500 Hz -> even 626 dense samples pin the mean LO to only ~100 Hz; integrating a 2085 Hz LO to predict phase over 30 s needs f_LO to ~0.01 Hz (a 0.1 Hz error = 3 phase cycles over 30 s). The free-running ~2 kHz LO is too fast to track at the precision 120-us low-cost-dongle bursts provide. Within-burst coherence 0.81 (over 120 us) does NOT extend across bursts.
 FINAL VERDICT (robust, tested before concluding this time): **RX3 is NOT usable as a software-synced 3rd element with this hardware.** A 3-element array needs the 3rd channel to SHARE a clock/LO (a real coherent receiver like the rx1/rx2 pair) or a hardware reference tone; software sync of a free-running 2 kHz-offset dongle fails. This also means the Experiment-B 12-lambda grating ambiguity cannot be broken via RX3. Earlier "C=0.58 -> feasible" was in-sample overfit and is fully retracted.
+
+## Doppler "speed gun": per-aircraft radial velocity from the carrier (UPGRADES the population-level Doppler result)
+
+`scripts/adsb_doppler.py`. For each CRC-valid DF17 burst, fit the carrier frequency from the raw IQ (coarse +/-300 kHz grid -> 2 Hz fine grid over the high-SNR pulse samples). Across one aircraft's pass the carrier = fixed transponder offset + Doppler; subtract the per-aircraft median offset -> Doppler, and compare to the Doppler predicted from the aircraft's own ADS-B velocity projected on the line of sight (f_d = -f0 * v.u_hat / c).
+
+RESULT (Dec-14): for the **11 aircraft with the largest predicted Doppler swing (>650 Hz), measured vs predicted carrier Doppler correlates at r = 0.73-0.91 (median ~0.82)**, e.g. ab8180 0.91, ad00e3 0.90, ad5fea 0.88, a6ed7f 0.87, a05e02 0.86. Each carrier sweeps from positive (approaching) through zero to negative (receding), crossing its **rest frequency exactly at closest approach** (zero radial velocity). `figures/doppler_speedgun.png`.
+
+This **UPGRADES the earlier "Doppler: four metrics, honest verdict"** entry, which concluded Doppler was "REAL at population level but NOT cleanly recoverable per-aircraft." That pessimism was target selection + a coarse estimator: picking aircraft with a large Doppler swing (close crossers / fast radial motion) and a fine 2 Hz carrier fit makes the per-aircraft Doppler unmistakable. The carrier is measured independently of the decoded velocity, so the ADS-B comparison is a genuine cross-check (not circular), though it is validated-against-ADS-B, not blind.
+
+HONEST LIMITS:
+- Works only for aircraft whose Doppler swing clears the ~0.3 kHz per-message carrier scatter; distant aircraft with a small swing show r ~ 0 (nothing to measure). The red scatter per point is real carrier-estimator noise (collisions / low SNR) -- the TREND tracks the prediction, individual points do not.
+- **Blind flyby fit = DEGENERATE (negative).** Fitting the flyby Doppler shape (speed + closest-approach range + CPA time) with NO ADS-B is under-constrained at this noise/coverage: a05e02 blind speed 259 kt (ADS-B 284 kt, ok) but a6ed7f ran to the bound (776 kt, nonsense), and miss-distances were off (1.4-14 km vs ~8 km truth). Speed/miss-distance trade off in the curve. NOT claimed.
+
+## RX3-as-diversity: controlled NEGATIVE (salvage attempt fails too)
+
+Decoded all three receivers on Dec-14 and matched by message content (clock-independent): rx1 14264 distinct DF17, rx2 13040, **RX3 (RTL) only 2636**. Messages RX3 recovered that the rx1-OR-rx2 union MISSED: **156 (+0.8%), and 0 new aircraft**. RX3 is less sensitive and the coherent pair already catches ~everything, so RX3 adds essentially nothing even as an incoherent diversity branch. Confirms RX3 is not useful with this setup for AoA (prior result) OR for recovery.
+
+## Transponder RF biometric: aircraft re-identified by carrier-offset fingerprint (VERIFIED)
+
+`scripts/adsb_reid.py`. Each transponder sits at a fixed hardware-specific carrier offset (crystal tolerance). Per-aircraft median offset is a stable, discriminating fingerprint. BLIND split-half re-identification (gallery = first-half median offset, probe = second-half, nearest-offset match): **gallery vs probe r = 0.99 (temporally rock-stable); top-1 re-ID 43-45% at 1/68 chance (~30x, permutation z=28).** The fingerprint is near-1-D (offset dominates), so it is excellent only for the ~13% with large distinctive offsets (a44238 ~+196 kHz, ac2173 +169 kHz, etc. -> 100% unique); the majority within +-15 kHz of nominal collide. `figures/transponder_reid.png`. Single-session (repeatability within one pass, not cross-day persistence). This turns the earlier "173 aircraft have different carrier offsets" into a usable RF biometric.
+
+## Berserk mining run: honest scorecard (what survived adversarial verification)
+
+Fanned out 6 creative analyses on a 10381-msg cache (carrier full/halves, inter-antenna phase, coherence, amplitude, ADS-B fields), then INDEPENDENTLY re-verified every headline. Two agent "VERIFIED" claims did NOT replicate under clean checks:
+- **Interferometric angular velocity** (phase-rate vs ADS-B angular motion): agent claimed r=0.967; clean non-circular check (measured phase-rate vs predicted phase-rate from the FIXED self-cal baseline) gives **r=0.42** (+5 sigma over shuffle null). Real but MODERATE; the agent inflated it by fitting the baseline to the phase it was testing (circular). Slope 1.24 hints the true baseline is ~15% longer than the position-based self-cal (phase-fit ~14.2 lambda vs self-cal ~12 lambda).
+- **Fleet-common receiver-clock drift**: agent claimed -398 Hz, z=-7.5; clean time-scramble check gives **-178 Hz, z=-0.8 (NOT significant)**. Does not hold.
+
+VERIFIED-by-me wins: the transponder biometric (above) and the Doppler speed gun (`adsb_doppler.py`). PROMISING: radial acceleration from Doppler curvature works for the ~2 highest-SNR aircraft (UAL2031 measured 2.96 vs ADS-B 3.39 m/s2, corr 0.96) but not as a maneuver detector. NEGATIVES: intra-burst chirp (ch2-ch1) is an artifact not a fingerprint (ch2 noise-dominated; chirp ~= -offset); the carrier-state Kalman (offset/Doppler/rate) reduces to a robust constant tracker (Doppler is sub-per-burst-noise, 3x better carrier prediction comes purely from offset learning, not the Doppler states).
+
+## BLIND operation (no ADS-B): exhaustively ruled OUT for this 2-element / 12-lambda rig
+
+Tried four blind approaches, all FAIL: (1) full trajectory from phase+Doppler+straight-line -> path RMSE 40-56 km (= the range); (2) flyby fit (speed+miss from Doppler shape) -> degenerate; (3) blind speed from Doppler plateau -> 1203% error (collision outliers in the per-message carrier); (4) blind speed with robust blind outlier cleaning -> still 217%. Root causes are fundamental: no absolute bearing (23-fold 12-lambda aliasing), the per-message carrier is collision-corrupted without an ADS-B gate to clean it, and most passes never reach the Doppler plateau. CONCLUSION: the coherent 2-antenna rig can MEASURE and CROSS-CHECK against ADS-B (speed gun, biometric, AoA, accel) but CANNOT operate blind. Moving this wall needs hardware (shorter baseline or a true coherent 3rd channel), not more processing.
+
+## Soft-bit ADS-B decoder: coherent MRC + LLR-guided CRC repair (weak-signal recovery)
+
+`scripts/adsb_softdecode.py`, figure `figures/soft_decode_snr.png`. Status: VERIFIED
+(controlled sweep, ground-truth bits).
+
+Built a soft-bit demodulator we control (resample 2.4->12 MHz, 4-pulse preamble fine-lock,
+per-bit half-chip energies -> hard bit + LLR). Validated to reproduce dump1090's hard
+decodes at 95-98% exact-hex on clean DF17 bursts (so the soft bits sit on a correct demod).
+
+Rather than count un-verifiable "extra" frames from real noise (the common trap: a frame
+nothing else decodes has no ground truth, so a "recovery" may be a false repair), ran a
+CONTROLLED sweep: take 200 clean DF17 bursts whose true bits are known, inject calibrated
+complex-Gaussian noise to a target SNR, and measure recovery AND repair correctness.
+
+Results below CORRECTED after adversarial verification (4 independent skeptics re-ran on
+different windows/seeds; see "Adversarial verification" note at end of this entry).
+
+Total sensitivity gain single-ch -> MRC+repair: ~4.5-5.0 dB, ROBUST across windows/seeds
+(4.51 +/- 0.24 dB over 12 seeds; 4.7-5.0 dB across 3 windows). The per-component split is
+window/seed-dependent and was originally quoted from the single most favorable window+seed
+(+2.7/+2.1/+2.3). Honest multi-seed means +/- sd:
+  - coherent MRC vs single ch:  +2.3 +/- 0.3 dB
+  - coherent MRC vs diversity:  +1.7 +/- 0.3 dB (window-dependent, 1.1-2.1; shrinks as rx2 weakens)
+  - LLR-guided CRC repair:      +2.2 +/- 0.3 dB on top of MRC
+  - NOT "matches ~3 dB theory": the RAW coherent-combine gain is only ~1.3 dB here because
+    rx2 is 2.5 dB weaker than rx1 (median pulse-power ratio -2.54 dB). With balanced channels
+    the combine gives ~3 dB (equal-power copy +2.8 raw / +2.9 decode; rebalanced rx2 +3.1).
+  - FALSE-REPAIR RATE near-zero but NOT identically 0: 0.000 at seed 0 (all windows), worst
+    cell 0.005 (1 wrong-but-CRC-valid repair in 200) across 12 seeds (~3e-5/burst). Restricting
+    flips to low-confidence bits is what keeps it near 0.
+
+Honest limits: the ABSOLUTE SNR axis reflects this simple energy-integrator reference demod
+(a few dB less sensitive than dump1090's tuned demod) -- the dB GAPS between methods are the
+robust result, not the thresholds, and the 50% gap is not a constant scalar (the waterfalls
+are not parallel). MRC gain assumes independent per-channel thermal noise (combining gain, not
+interference nulling). Preamble locations are seeded from known bursts, so this isolates
+BIT-level recovery; standalone weak-preamble detection is a separate axis not measured here.
+
+## Track-gated repair: gating aggressive soft-repair on decoded aircraft state
+
+Figure `figures/track_gated_repair.png`. Status: VERIFIED (adversarially), with the nuance below.
+
+Two gates on the soft repair: (1) ICAO-in-active-set -- the repaired aircraft ID must be one
+we are actually hearing; (2) position-continuity -- if the repaired frame is a position message,
+its CPR-decoded position (with a leakage-safe reference predicted from track points >=5 s away,
+never the test frame) must fall within ~10 km of where the track predicts. Aggressive repair =
+flips over ALL bits up to weight 3, via fast syndrome decoding (CRC is linear over GF(2):
+precompute the 112 per-bit syndromes, a flip set passes CRC iff its syndrome XOR equals the
+received syndrome; verified 0/2976 pair violations).
+
+Findings (honest, post-verification):
+- Aggressive repair recovers +0.15-0.21 more weak frames than conservative repair, at mid-SNR,
+  REPLICATED on a second non-overlapping window.
+- SURPRISE (genuine): in pure noise the 24-bit CRC is already almost perfectly self-protecting --
+  even blind pair-repair over all 112 bits gives ~0 false repairs on real weak frames. So the
+  gate adds nothing in the noise-repair regime; CRC-restricted soft repair is inherently safe.
+- The gate's real job is PHANTOM REJECTION under aggressive detection. Running aggressive repair
+  on ~39k sub-threshold ("quiet") segments produced 21 CRC-valid DF17. Honest classification:
+  19/21 are noise phantoms (random ICAO, flips>=1) -- the ICAO-in-active gate rejects all 19.
+  The 2 survivors are NOT phantoms: they are REAL weak messages dump1090 missed --
+    * a1f595: tc19 velocity, flips=0 (straight CRC pass, no repair needed), 308 kt, trk 157.5,
+      and dump1090 heard this aircraft 0 times in the window -> a genuine deep recovery of
+      traffic the standard decoder never saw (recovered twice ~5.8 s apart with consistent
+      velocity, per the verifier).
+    * ad2517: tc19 velocity, flips=0, 165 kt; dump1090 saw this ICAO in 75 frames elsewhere
+      -> a real frame lost to a momentary fade.
+  So the ICAO gate SEPARATES noise phantoms from real sub-threshold recoveries.
+
+Honest caveats (the original "phantoms 16->1->0, 100% rejected" claim was wrong and is retracted):
+- The earlier "pure noise" framing was wrong -- the quiet-segment set is contaminated with real
+  weak messages dump1090 missed; the lone "survivor" was mislabeled a phantom when it is the signal.
+- Rejection is ~99.99%, NOT 100%: the full ICAO+position gate leaks ~1 noise-born phantom per
+  ~10^5 segments (seed-dependent; "100%" was a seed-specific realization).
+- The strict ICAO gate FALSE-REJECTS real recoveries of aircraft not otherwise heard (e.g.
+  a1f595) -- it trades novel-aircraft recoveries for phantom safety. A looser gate (plausible
+  decode + self-consistency) would keep them but needs its own false-alarm budget.
+- The position gate "rejecting" the velocity survivor was a technicality (velocity frames carry
+  no CPR position), not phantom detection.
+
+## Adversarial verification (workflow, 4 independent skeptics, re-ran on different windows/seeds)
+
+- Leakage gate: CAVEAT -> the position gate is genuinely non-circular (predicted-ref vs true-pos
+  gap grows with the exclusion window and is never 0; results invariant for exclusion 5/10/20 s).
+  Fixed a minor wording blemish by using exclusion >=5 s.
+- Phantom claim: REFUTED -> drove the correction above (survivors are real recoveries, not phantoms).
+- Replication: CAVEAT -> recovery advantage + near-zero gated false-repair replicate; the clean
+  "->0" phantom endpoint does not (residual ~1/10^5 leak).
+- MRC/soft-decode: CAVEAT -> drove the per-component/false-repair corrections above.
+
+## Standalone weak-frame detector + coherent-MRC recovery (honest, fair-baseline)
+
+`scripts/adsb_weakframe.py`, figure `figures/weak_frame_recovery.png`. Status: VERIFIED, with a
+retraction (see below).
+
+Independent preamble detector (matched filter on |rx1|+|rx2| for the 4-pulse ADS-B preamble;
+93% recall of dump1090's own preambles, fires ~34x more = weak/noise candidates the CRC filters).
+At each candidate, coherent MRC (co-phase rx2 onto rx1, sum) + soft-demod with NO repair
+(flips=0). A flips=0 CRC-valid DF17 is near-certainly real (random CRC pass 2^-24 ~ 6e-8;
+expected phantoms over ~1.5e5 candidates = 0.0003).
+
+Scored against the FAIREST dump1090 baseline (both channels, 2-bit correction, unioned):
+  flips=0 DF17 recovered that dump1090 does NOT decode:
+    vs default rx1 only ........ 1382   <- INFLATED by a weak single-channel baseline
+    vs --fix-2bit rx1 only .....  992
+    vs --fix-2bit rx1 UNION rx2    196   <- HONEST number (fair 2-channel diversity baseline)
+  181/196 are multi-frame self-corroborating across 53 aircraft; aircraft dump1090 never heard
+  on either channel = 0.
+
+So: coherent MRC recovers ~196 real messages beyond the best 2-channel dump1090 config -- a
+modest, real, demod-independent COHERENCE gain (consistent with the soft-decoder SNR sweep),
+not thousands.
+
+RETRACTION: an earlier excited claim of "~1382 messages and 14 aircraft dump1090 never heard"
+was a weak-baseline artifact (dump1090 default, single channel rx1). Against the fair baseline
+the recovery is 196 and the novel-aircraft count is 0 -- e.g. a1f595 (whose 68 recovered
+velocity frames form a physically coherent track, 325+/-14 kt / 157.9+/-0.9 deg / ~12.8 kft,
+confirming the recoveries are real signal) IS heard by dump1090 on rx2/2-bit; it was never
+novel. Lesson (again): quote results against the strongest baseline, not the most flattering.
+
+Limits: flips=0 counts only messages the MRC demod gets outright (no repair) -- a lower bound;
+the detector's own noise false-alarm rate is not converted to a phantom-per-second figure; the
+comparison is coherent-2ch (ours) vs incoherent-2ch (dump1090 union), which is the intended point.
