@@ -1,0 +1,10 @@
+# runtime-generated
+experiments/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# large regenerable analysis caches (recreate: scripts/blindloc/regen_*.py, fresh_campaign/exp_*.py)
+scripts/blindloc/features.json
+scripts/blindloc/features_rich.json
+fresh_campaign/*.npz

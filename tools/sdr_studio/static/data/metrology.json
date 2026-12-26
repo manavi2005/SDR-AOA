@@ -1,0 +1,416 @@
+{
+ "meta": {
+  "title": "Instrument metrology - verified findings",
+  "note": "Numbers copied verbatim from the independently-reproduced fresh-campaign result files. Each was reproduced from scratch by a separate implementation. Provenance tags: real=measured from IQ, derived=computed from measured, synthetic=controlled control, theory=closed-form.",
+  "system": {
+   "carrier_hz": 1090000000.0,
+   "lambda_m": 0.275038952293578,
+   "fs_hz": 2400000.0,
+   "baseline_m": 3.29,
+   "baseline_lambda": 12.0,
+   "baseline_note": "baseline length estimated/uncertain (~3.28-3.30 m)"
+  }
+ },
+ "noise_coupling": {
+  "headline": "The two 'coherent' channels do not have independent noise.",
+  "rho_dec8": {
+   "v": 0.18400534819730452,
+   "prov": "real",
+   "label": "|rho| pooled, dec8 (noise regions)"
+  },
+  "rho_dec14": {
+   "v": 0.1337737966224213,
+   "prov": "real",
+   "label": "|rho| pooled, dec14"
+  },
+  "rho_phase_deg": {
+   "v": -56.11283019246184,
+   "prov": "real",
+   "label": "noise-correlation phase"
+  },
+  "rho_burst_dec8": {
+   "v": 0.2178840229749909,
+   "prov": "real",
+   "label": "mean per-burst |rho|"
+  },
+  "isolation_db_dec8": {
+   "v": 14.703391076893823,
+   "prov": "derived",
+   "label": "-20 log10|rho|, dec8"
+  },
+  "isolation_db_dec14": {
+   "v": 17.4725789416423,
+   "prov": "derived",
+   "label": "-20 log10|rho|, dec14"
+  },
+  "isolation_band_db": {
+   "v": [
+    14.7,
+    16.8
+   ],
+   "prov": "derived",
+   "label": "isolation band (~15-17 dB)"
+  },
+  "null_floor95": {
+   "v": 0.0014048138946022484,
+   "prov": "theory",
+   "label": "independence floor sqrt(3/N), 95%"
+  },
+  "above_floor_x": {
+   "v": 131,
+   "prov": "derived",
+   "label": "times above independence floor"
+  },
+  "shuffle_control": {
+   "v": 0.0014948482046265787,
+   "prov": "synthetic",
+   "label": "time-shuffle negative control |rho|"
+  },
+  "off_aircraft_rho": {
+   "v": 0.19532535242401478,
+   "prov": "real",
+   "label": "|rho| with aircraft absent (noise only)"
+  },
+  "guard_sweep": {
+   "v": [
+    [
+     200,
+     0.1840053481973045
+    ],
+    [
+     350,
+     0.17775121017072987
+    ],
+    [
+     450,
+     0.17481897266641588
+    ]
+   ],
+   "prov": "real",
+   "label": "|rho| vs guard distance from pulses (us)"
+  },
+  "irr_db": {
+   "v": [
+    53.75450684101448,
+    58.799393555020316
+   ],
+   "prov": "real",
+   "label": "IQ image rejection, ch1/ch2 (dB)"
+  },
+  "passband_ripple_rms_db": {
+   "v": 1.2017141283264197,
+   "prov": "real",
+   "label": "inter-channel passband ripple RMS"
+  },
+  "msc_noise_floor": {
+   "v": 4.1902367483762834e-05,
+   "prov": "real",
+   "label": "magnitude-squared coherence floor (noise)"
+  },
+  "origin_status": "NOT established - internal (shared LO/supply/front-end) vs external (common EMI) needs a terminated-input bench capture."
+ },
+ "oscillator": {
+  "headline": "The aircraft fleet works as a distributed frequency reference.",
+  "ppm_dec8": {
+   "v": 1.2,
+   "prov": "real",
+   "label": "recovered receiver-LO drift over 20 min"
+  },
+  "fleet_swing_hz": {
+   "v": 454.7139405945284,
+   "prov": "real",
+   "label": "fleet common-mode peak-to-peak"
+  },
+  "n_bursts_dec8": {
+   "v": 17914,
+   "prov": "real",
+   "label": "bursts used, dec8"
+  },
+  "n_ac_dec8": {
+   "v": 83,
+   "prov": "real",
+   "label": "aircraft used, dec8"
+  },
+  "splithalf_median": {
+   "v": 0.8294434589829992,
+   "prov": "real",
+   "label": "held-out split-half correlation (median)"
+  },
+  "splithalf_ci": {
+   "v": [
+    0.134960814893915,
+    0.9336556939640973
+   ],
+   "prov": "real",
+   "label": "split-half 95% CI"
+  },
+  "splithalf_fracpos": {
+   "v": 0.9166666666666666,
+   "prov": "real",
+   "label": "fraction of splits positive"
+  },
+  "allan": {
+   "v": [
+    [
+     29.999999999999996,
+     4.884216209525262e-08
+    ],
+    [
+     59.99999999999999,
+     6.38540590460175e-08
+    ],
+    [
+     89.99999999999999,
+     8.453722737623445e-08
+    ],
+    [
+     119.99999999999999,
+     1.0457861688947979e-07
+    ],
+    [
+     179.99999999999997,
+     1.4653631480885043e-07
+    ],
+    [
+     239.99999999999997,
+     1.9575954717462696e-07
+    ]
+   ],
+   "prov": "real",
+   "label": "Allan deviation (tau s, sigma_y)"
+  },
+  "estimator_floor_hz": {
+   "v": 139.1182401225032,
+   "prov": "synthetic",
+   "label": "carrier-estimator std at 12 dB SNR"
+  },
+  "estimator_curve": {
+   "v": [
+    [
+     8,
+     771.6583182157888
+    ],
+    [
+     10,
+     434.4379818060153
+    ],
+    [
+     12,
+     139.1182401225032
+    ],
+    [
+     15,
+     120.69100668977684
+    ],
+    [
+     20,
+     106.68084503687496
+    ]
+   ],
+   "prov": "synthetic",
+   "label": "estimator std vs SNR"
+  },
+  "caveat": "Common-mode across a fleet is NOT by itself proof of receiver-LO drift without an independent reference; the Allan slope and null controls are the supporting evidence. dec14 (288 s) is too short to confirm cross-session."
+ },
+ "coherence": {
+  "headline": "High within-burst coherence, but a ~1% systematic floor that does not vanish with SNR.",
+  "perburst_median": {
+   "v": 0.96,
+   "prov": "real",
+   "label": "median per-burst coherence"
+  },
+  "floor_dec8": {
+   "v": 0.013025343418121338,
+   "prov": "real",
+   "label": "coherence deficit (1-|gamma|) floor, dec8"
+  },
+  "floor_ci": {
+   "v": [
+    0.008626312017440796,
+    0.016541510820388794
+   ],
+   "prov": "real",
+   "label": "floor 95% CI"
+  },
+  "ceiling": {
+   "v": 0.9869746565818787,
+   "prov": "real",
+   "label": "|gamma|_inf ceiling"
+  },
+  "n_ac": {
+   "v": 26,
+   "prov": "real",
+   "label": "aircraft, dec8"
+  },
+  "thermal_curve": {
+   "v": [
+    [
+     6,
+     0.07393816415532328
+    ],
+    [
+     10,
+     0.028768601148062456
+    ],
+    [
+     15,
+     0.00889576225769928
+    ],
+    [
+     20,
+     0.0028549946352567357
+    ],
+    [
+     25,
+     0.0009176608833358912
+    ],
+    [
+     30,
+     0.0003004693887551646
+    ],
+    [
+     35,
+     9.693575374036811e-05
+    ],
+    [
+     40,
+     2.9847493277279646e-05
+    ]
+   ],
+   "prov": "theory",
+   "label": "thermal deficit vs SNR (if floor were thermal)"
+  },
+  "injected_ramp": {
+   "v": [
+    [
+     0.0,
+     0.0002893898919700266
+    ],
+    [
+     0.05,
+     0.0020878520107012744
+    ],
+    [
+     0.1,
+     0.007325927603715865
+    ],
+    [
+     0.2,
+     0.028328934759372926
+    ]
+   ],
+   "prov": "synthetic",
+   "label": "recovered vs injected decorrelation (positive control)"
+  },
+  "control_gain_db": {
+   "v": 2.94,
+   "prov": "synthetic",
+   "label": "combining gain on clean synthetic (ideal ~3 dB)"
+  },
+  "control_dphi_deg": {
+   "v": 0.41,
+   "prov": "synthetic",
+   "label": "phase error on clean synthetic"
+  },
+  "note": "The thermal model predicts the deficit collapses toward 0 at high SNR; the measured ~1% floor does NOT, so it is a systematic (instrument) floor, not thermal. It is temporally white and shows no reproducible pointing-direction lock."
+ },
+ "observability": {
+  "headline": "Thousands of messages are not thousands of independent looks.",
+  "n_messages": {
+   "v": 25214,
+   "prov": "real",
+   "label": "eligible messages, dec8"
+  },
+  "n_aircraft": {
+   "v": 124,
+   "prov": "real",
+   "label": "aircraft, dec8"
+  },
+  "ess_kish": {
+   "v": 1407.6463739050955,
+   "prov": "derived",
+   "label": "Kish effective sample size"
+  },
+  "icc": {
+   "v": 0.9014403498180241,
+   "prov": "derived",
+   "label": "within-track correlation (ICC)"
+  },
+  "ess_cluster": {
+   "v": 137.48370675986774,
+   "prov": "derived",
+   "label": "aircraft-cluster effective samples"
+  },
+  "ess_weak": {
+   "v": 12.843528432907712,
+   "prov": "derived",
+   "label": "effective looks on the WEAK spatial axis"
+  },
+  "ess_strong": {
+   "v": 8.374564471747286,
+   "prov": "derived",
+   "label": "effective looks on the strong axis"
+  },
+  "kappa": {
+   "v": 2.6341538608493327,
+   "prov": "derived",
+   "label": "Fisher condition number (2D)"
+  },
+  "kappa_ci": {
+   "v": [
+    2.7813883266207418,
+    1.9052753571069851,
+    3.9692370488048434
+   ],
+   "prov": "derived",
+   "label": "kappa bootstrap [med,lo,hi]"
+  },
+  "sigma_deg": {
+   "v": 99.93033357848007,
+   "prov": "real",
+   "label": "phase residual std (deg)"
+  },
+  "err_pred_km": {
+   "v": 0.48186280808577586,
+   "prov": "derived",
+   "label": "predicted error from the budget"
+  },
+  "err_empirical_km": {
+   "v": [
+    0.74,
+    0.91
+   ],
+   "prov": "real",
+   "label": "empirical blind error band"
+  },
+  "err_naive_m": {
+   "v": 10.87538671022611,
+   "prov": "real",
+   "label": "in-sample (NOT held-out) error - optimistic"
+  },
+  "synth_multi_ess_weak": {
+   "v": 55.11263623506587,
+   "prov": "synthetic",
+   "label": "weak-axis looks under synthetic MULTI-sector geometry"
+  },
+  "synth_multi_kappa": {
+   "v": 1.4455950173190264,
+   "prov": "synthetic",
+   "label": "kappa under multi-sector geometry"
+  },
+  "wsw_kappa": {
+   "v": 1.9205389781063469,
+   "prov": "real",
+   "label": "kappa, single WSW sector only"
+  },
+  "icc_real_vs_shuf": {
+   "v": [
+    0.9014403498180241,
+    0.08014683653293839
+   ],
+   "prov": "synthetic",
+   "label": "ICC real vs phase-shuffle control"
+  },
+  "note": "The weak axis gets ~13 effective looks from ~25k messages because the traffic is one narrow sector and each track is internally correlated (ICC~0.9). A synthetic multi-sector geometry with the SAME message count restores the looks (~55) and makes it well-conditioned - so the km-scale limit is geometry / effective-sample-size, NOT a fundamental wall."
+ }
+}
