@@ -1,0 +1,113 @@
+{
+  "_meta": {
+    "title": "Measurement-to-Physics traces",
+    "purpose": "For each headline number, the full chain raw measurement -> processing -> observable -> estimator -> uncertainty -> visualization, each step tagged with its provenance kind. Links to CLAIM_REGISTRY via `reg`.",
+    "prov_kinds": ["real", "derived", "synthetic", "theory", "illustrative"]
+  },
+  "traces": [
+    {
+      "id": "coherence", "reg": "C07", "number": "median coherence ≈ 0.96", "lab": "metrology",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "288-sample two-channel complex IQ bursts (2.4 MSPS), time-aligned RX1/RX2, dec8."},
+        {"stage": "processing", "prov": "derived", "text": "Pulse-gate each burst (138 on-pulse samples), form the cross-spectrum X₂·X₁* and the per-channel powers."},
+        {"stage": "observable", "prov": "derived", "text": "Magnitude-squared coherence |γ|² per burst."},
+        {"stage": "estimator", "prov": "derived", "text": "Median of |γ| over ~12,600 bursts; high-SNR plateau from the SNR→∞ fit."},
+        {"stage": "uncertainty", "prov": "derived", "text": "Bootstrap CI on the deficit (1−|γ|): 0.013, CI [0.009, 0.017]."},
+        {"stage": "viz", "prov": "illustrative", "text": "Coherence-vs-SNR curve bounded by the noise floor and the 0.987 ceiling (metrology lab)."}
+      ],
+      "trust": "Independently re-derived; the deficit is SNR-independent, so it is systematic, not thermal.",
+      "caveat": "Coherence measures channel consistency — it does NOT prove a direct path or an accurate geometric phase (C-SCI-5)."
+    },
+    {
+      "id": "noise", "reg": "C09", "number": "inter-channel noise |ρ| ≈ 0.18 / 0.14", "lab": "metrology",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "Off-pulse (signal-free) samples on both channels, per burst."},
+        {"stage": "processing", "prov": "derived", "text": "Complex sample correlation of the two off-pulse streams per segment."},
+        {"stage": "observable", "prov": "derived", "text": "|ρ| per segment (≈15–18 dB inter-channel isolation)."},
+        {"stage": "estimator", "prov": "derived", "text": "Pooled over ~23,865 (dec8) / ~5,391 (dec14) segments."},
+        {"stage": "uncertainty", "prov": "synthetic", "text": "Compared against an independence null floor and shared-noise + IQ-leak controls."},
+        {"stage": "viz", "prov": "illustrative", "text": "Combining-gain vs isolation (metrology noise panel)."}
+      ],
+      "trust": "The NUMBER is independently verified and well above the independence floor.",
+      "caveat": "Whether the coupling is INTERNAL (shared front-end) or EXTERNAL (common-mode RFI) is a HYPOTHESIS — needs a terminated-input bench capture (C09)."
+    },
+    {
+      "id": "ess_cluster", "reg": "C04", "number": "25,214 msgs → ≈137 effective samples", "lab": "infouniverse",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "25,214 eligible dec8 bursts (dec8 ALONE — not a combined total)."},
+        {"stage": "processing", "prov": "derived", "text": "Group by aircraft → 124 clusters; estimate the intraclass correlation ICC = 0.90."},
+        {"stage": "observable", "prov": "derived", "text": "Per-aircraft message counts (log-normal, heavily skewed)."},
+        {"stage": "estimator", "prov": "derived", "text": "Kish design-effect: N_eff = N / (1 + (m̄−1)·ICC) ≈ 137.5."},
+        {"stage": "uncertainty", "prov": "derived", "text": "Leave-one-aircraft-out jackknife on the cluster count."},
+        {"stage": "viz", "prov": "illustrative", "text": "Messages collapsing into cluster spheres (information universe)."}
+      ],
+      "trust": "Standard cluster-sampling statistics on the real per-aircraft counts.",
+      "caveat": "MODEL-DEPENDENT: ≈137 effective samples ≠ 137 independent aircraft; it is an estimator property, not a bare count (C-SCI-4)."
+    },
+    {
+      "id": "weak_looks", "reg": "C05", "number": "≈13 weak-axis effective looks", "lab": "infouniverse",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "The 124 dec8 aircraft clusters and their sky positions (az, el)."},
+        {"stage": "processing", "prov": "derived", "text": "Build the 2×2 directional Fisher information matrix for the receiver position."},
+        {"stage": "observable", "prov": "derived", "text": "Eigenvalues: a strong baseline-aligned axis and a starved weak axis (anisotropy κ ≈ 2.6–8.7)."},
+        {"stage": "estimator", "prov": "derived", "text": "Trace-partition the cluster ESS onto the weak eigenvector → ≈12.8 looks."},
+        {"stage": "uncertainty", "prov": "synthetic", "text": "A multi-sector sky (synthetic control) restores ≈55 weak looks — the limit is geometry, not a wall."},
+        {"stage": "viz", "prov": "illustrative", "text": "The weak-axis cigar + sector comparison (information universe)."}
+      ],
+      "trust": "Directional Fisher info computed from the real sky coverage; the multi-sector control is clearly synthetic.",
+      "caveat": "Heuristic 'looks' metric; ≈13 does not mean 13 aircraft determine the fit (C-SCI-4)."
+    },
+    {
+      "id": "localization", "reg": "C14", "number": "blind localization ≈ 0.74–0.91 km", "lab": "localization",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "Wrapped inter-channel phase over many aircraft with KNOWN ADS-B positions (external reference)."},
+        {"stage": "processing", "prov": "derived", "text": "Range-homotopy continuation to avoid grating-lobe traps; balanced per-aircraft (1/mₐ) weighting."},
+        {"stage": "observable", "prov": "derived", "text": "Wrapped circular-likelihood surface over candidate receiver positions."},
+        {"stage": "estimator", "prov": "derived", "text": "Multi-start optimization to the global basin."},
+        {"stage": "uncertainty", "prov": "derived", "text": "Aircraft-cluster bootstrap → a ~1.5 km weak-axis streak, North-biased."},
+        {"stage": "viz", "prov": "illustrative", "text": "Receiver pin + uncertainty ellipse on the Chicago map (localization lab)."}
+      ],
+      "trust": "Sub-km blind error reproduced; balanced weighting is the measured lever.",
+      "caveat": "Aircraft positions are used in the fit — this is NOT ADS-B-position-independent. The earlier 310 m did not robustly reproduce (C15). Conditional CRLB ≠ field accuracy (C-SCI-7)."
+    },
+    {
+      "id": "phaserate", "reg": "C13", "number": "standardized phase-rate r ≈ 0.17", "lab": "localization",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "Multi-burst inter-channel phase increments Δφ along a track."},
+        {"stage": "processing", "prov": "derived", "text": "Standardize the Δt window and corridor-center the azimuth (Frisch–Waugh–Lovell partialling)."},
+        {"stage": "observable", "prov": "derived", "text": "Δφ vs the geometry-predicted bearing-rate × Δt."},
+        {"stage": "estimator", "prov": "derived", "text": "Partial correlation after removing the Δt and corridor confounds."},
+        {"stage": "uncertainty", "prov": "derived", "text": "Aircraft-cluster CI; recovers relative-rate shape for high-dynamic aircraft only."},
+        {"stage": "viz", "prov": "illustrative", "text": "Scatter morphing from the confounded 0.54 to the standardized 0.17 (confounder clinic)."}
+      ],
+      "trust": "Independently re-derived; the 0.54→0.17 correction is kept, not hidden.",
+      "caveat": "0.17 is NOT '17% of the rate'; magnitude and absolute bearing are not recovered (C13/C-SCI-8)."
+    },
+    {
+      "id": "amplitude", "reg": "C10", "number": "cross-session amplitude r ≈ 0.49", "lab": "metrology",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "Per-burst channel amplitude ratios, both sessions, binned on the sky."},
+        {"stage": "processing", "prov": "derived", "text": "Aggregate into congruent (az, el) sky cells; train on one session."},
+        {"stage": "observable", "prov": "derived", "text": "Cell-mean log-amplitude map."},
+        {"stage": "estimator", "prov": "derived", "text": "Cross-apply to the held-out session; correlate the cell means."},
+        {"stage": "uncertainty", "prov": "derived", "text": "Paired bootstrap: r ≈ 0.49, 95% CI [0.30, 0.74] (corrected from an earlier 0.67)."},
+        {"stage": "viz", "prov": "illustrative", "text": "Dual sky domes (metrology / discoveries)."}
+      ],
+      "trust": "Aggregate reproducibility is real and independently re-derived.",
+      "caveat": "AGGREGATE only — per-burst amplitude prediction R² ≈ 0.022 (C11). Does not transfer to single bursts."
+    },
+    {
+      "id": "branches", "reg": "C17", "number": "≈24 ambiguity branches (dynamic)", "lab": "ambiguity",
+      "chain": [
+        {"stage": "raw", "prov": "real", "text": "One measured wrapped inter-channel phase φ for a burst."},
+        {"stage": "processing", "prov": "theory", "text": "Solve cₘ = (φ − offset + 360m)/(360·D_λ) for every integer m."},
+        {"stage": "observable", "prov": "derived", "text": "Keep the branches with cₘ ∈ [−1, 1]: the admissible cone angles."},
+        {"stage": "estimator", "prov": "derived", "text": "Count them — the count is computed, and varies 23↔24 near D_λ = 11.94."},
+        {"stage": "uncertainty", "prov": "theory", "text": "Every branch reproduces φ to ~0°, so phase alone cannot choose (C-SCI-2)."},
+        {"stage": "viz", "prov": "theory", "text": "Constant-altitude loci (lines/hyperbolas) on the ENU plane (ambiguity lab)."}
+      ],
+      "trust": "Pure geometry, self-tested (branch count, round-trip, conic type).",
+      "caveat": "NOT a fixed 24 — it depends on the uncertain baseline and the phase (C-SCI-1)."
+    }
+  ]
+}
