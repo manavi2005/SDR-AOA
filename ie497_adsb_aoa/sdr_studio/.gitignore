@@ -1,0 +1,18 @@
+# runtime-generated
+experiments/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# large regenerable analysis caches (recreate: scripts/blindloc/regen_*.py, fresh_campaign/exp_*.py)
+scripts/blindloc/features.json
+scripts/blindloc/features_rich.json
+fresh_campaign/*.npz
+
+# This studio now lives under ie497_adsb_aoa/, whose .gitignore excludes `data/` and
+# `*.html` repo-wide. This app ships served JSON data and an HTML entry point, so keep
+# those tracked here (re-include what the parent would otherwise drop).
+!static/data/
+!static/data/**
+!static/index.html
+!static/**/*.html
